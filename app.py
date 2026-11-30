@@ -78,14 +78,22 @@ if len(low):
     st.warning("Industry Sample size low, not enough comparable companies. Fiscal years: "
                + ", ".join(map(str, low)))
 missing = result.index[result.Company.isna()]
+selected = history.loc[history.fyear.between(*years)]
+without_expense = selected.loc[selected.missing_interest_expense]
+if not without_expense.empty:
+    for income_missing, rows in without_expense.groupby("missing_interest_income"):
+        items = "**interest expense** and **interest income**" if income_missing else "**interest expense**"
+        periods = ", ".join(rows.fyear.astype(str))
+        st.caption(f"Compustat has no separate {items} data for {company_label} in FY {periods}. "
+                   "Without interest expense, the app cannot calculate interest after tax/net debt, "
+                   "operating ROA (RNOA), spread, or gain (loss) on financial leverage.")
+    if metric in {"Interest after tax/Net debt", "Operating ROA (RNOA)", "Spread",
+                  "Gain (loss) on financial leverage"}:
+        missing = missing.difference(without_expense.fyear)
 if len(missing):
     st.caption("Company metric unavailable for " + ", ".join(map(str, missing)) + ".")
 
 with st.expander("ROE decomposition by fiscal year", expanded=True):
-    selected = history.loc[history.fyear.between(*years)]
-    assumed_years = selected.loc[selected.interest_income_assumed, "fyear"]
-    if len(assumed_years):
-        st.caption("Interest income assumed zero for " + ", ".join(map(str, assumed_years)) + ".")
     columns = ["Operating ROA (RNOA)", "Financial leverage", "Interest after tax/Net debt",
                "Spread", "Gain (loss) on financial leverage", "ROE"]
     table = selected.set_index("fyear")[columns]

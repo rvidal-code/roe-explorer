@@ -38,7 +38,8 @@ def calculate(frame):
     leverage = divide(debt, equity)
     spread = roa - nbc
     out = a[["gvkey", "fyear"]].copy()
-    out["interest_income_assumed"] = a.idit.isna() & cost.notna()
+    out["missing_interest_expense"] = a.xint.isna()
+    out["missing_interest_income"] = a.idit.isna()
     out["ROE"] = 100 * divide(earnings, equity)
     out["Gain (loss) on financial leverage"] = 100 * leverage * spread
     out["Operating ROA (RNOA)"] = 100 * roa
