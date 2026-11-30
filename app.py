@@ -80,9 +80,13 @@ if len(missing):
     st.caption("Company metric unavailable for " + ", ".join(map(str, missing)) + ".")
 
 with st.expander("ROE decomposition by fiscal year", expanded=True):
+    selected = history.loc[history.fyear.between(*years)]
+    assumed_years = selected.loc[selected.interest_income_assumed, "fyear"]
+    if len(assumed_years):
+        st.caption("Interest income assumed zero for " + ", ".join(map(str, assumed_years)) + ".")
     columns = ["Operating ROA (RNOA)", "Financial leverage", "Interest after tax/Net debt",
                "Spread", "Gain (loss) on financial leverage", "ROE"]
-    table = history.loc[history.fyear.between(*years)].set_index("fyear")[columns]
+    table = selected.set_index("fyear")[columns]
     table.index.name = "Fiscal year"
     st.dataframe(table.rename(columns={m: f"{m} ({UNITS[m]})" for m in columns}).round(2),
                  use_container_width=True)
@@ -96,7 +100,8 @@ with st.expander("Calculation and peer definitions"):
              "income after depreciation times one minus the effective tax rate. The effective rate is "
              "total taxes divided by pretax income, including tax benefits.")
     st.write("Returns use opening and closing balances in the same currency and consecutive fiscal years. "
-             "Working capital and net long-term operating assets use closing balances. Missing inputs "
+             "Working capital and net long-term operating assets use closing balances. For companies "
+             "and peers, missing interest income is assumed zero. Other missing required inputs "
              "and zero denominators produce a blank. A negative net debt balance represents net cash.")
     st.write("Default groups use product-description rules, then GICS sub-industry or SIC. "
              "Each year's median requires three other companies with that metric. Source: WRDS Compustat North America.")
