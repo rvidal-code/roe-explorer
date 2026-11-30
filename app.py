@@ -1,3 +1,4 @@
+from inspect import getsource
 from pathlib import Path
 
 import altair as alt
@@ -11,7 +12,7 @@ DATA = Path(__file__).parent / "data"
 
 
 @st.cache_resource
-def load():
+def load(calculation_source):
     # Reuse read-only data across sessions. Viewer edits live in widget state.
     directory = pd.read_csv(DATA / "companies.csv.gz", dtype=str).fillna("").set_index("gvkey")
     raw = pd.read_csv(DATA / "fundamentals.csv.gz", dtype={"gvkey": str})
@@ -19,7 +20,8 @@ def load():
 
 
 st.title("Return on Equity Explorer")
-companies, financials = load()
+# Include the imported formula code in Streamlit's cache key after deployments.
+companies, financials = load(getsource(calculate))
 labels = {key: f"{name} · {ticker or key}" for key, name, ticker in
           zip(companies.index, companies.conm, companies.tic)}
 duplicates = pd.Series(labels).duplicated(keep=False)
