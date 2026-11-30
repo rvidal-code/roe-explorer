@@ -30,13 +30,15 @@ def calculate(frame):
     dividends = a.dvp.fillna(a.pstk.where(a.pstk.eq(0)))
     earnings = a.ni - dividends
     after_tax = 1 - divide(a.txt, a.pi)
-    cost = (a.xint - a.idit) * after_tax
+    # Assume zero only for missing interest income; preserve missing expense.
+    cost = (a.xint - a.idit.fillna(0)) * after_tax
     # Residual operating earnings include special items and discontinued operations.
     roa = divide(earnings + cost, noa)
     nbc = divide(cost, debt)
     leverage = divide(debt, equity)
     spread = roa - nbc
     out = a[["gvkey", "fyear"]].copy()
+    out["interest_income_assumed"] = a.idit.isna() & cost.notna()
     out["ROE"] = 100 * divide(earnings, equity)
     out["Gain (loss) on financial leverage"] = 100 * leverage * spread
     out["Operating ROA (RNOA)"] = 100 * roa
