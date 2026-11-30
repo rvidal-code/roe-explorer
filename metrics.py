@@ -1,0 +1,61 @@
+import pandas as pd
+
+UNITS = {
+    "ROE": "%", "Gain (loss) on financial leverage": "pp", "Operating ROA (RNOA)": "%",
+    "Spread": "pp", "NOPAT/Sales": "%", "Interest after tax/Net debt": "%",
+    "NWC/Sales": "%", "NLTA/Sales": "%", "Financial leverage": "×",
+    "Sales/Net operating assets": "×",
+}
+
+
+def calculate(frame):
+    a = frame.sort_values(["gvkey", "fyear"]).copy()
+    # Zero is a valid numerator. A zero or unavailable denominator gives a blank.
+    def divide(numerator, denominator):
+        # Monetary fields have four decimal places. Ignore floating-point dust at zero.
+        return numerator / denominator.where(denominator.abs().gt(1e-9))
+
+    groups = a.groupby("gvkey")
+    gap = a.fyear - groups.fyear.shift()
+    comparable = gap.eq(1) & a.curcd.eq(groups.curcd.shift())
+    def average(balance):
+        opening = balance.groupby(a.gvkey).shift()
+        return ((opening + balance) / 2).where(comparable)
+
+    net_debt = a.dlc + a.dltt - a.che
+    nwc = a.act - a.che - a.lct + a.dlc
+    assets = a.ceq + net_debt
+    equity, debt, noa = average(a.ceq), average(net_debt), average(assets)
+    # A reported zero preferred balance supports zero dividends when dividends are blank.
+    dividends = a.dvp.fillna(a.pstk.where(a.pstk.eq(0)))
+    earnings = a.ni - dividends
+    after_tax = 1 - divide(a.txt, a.pi)
+    cost = (a.xint - a.idit) * after_tax
+    # Residual operating earnings include special items and discontinued operations.
+    roa = divide(earnings + cost, noa)
+    nbc = divide(cost, debt)
+    leverage = divide(debt, equity)
+    spread = roa - nbc
+    out = a[["gvkey", "fyear"]].copy()
+    out["ROE"] = 100 * divide(earnings, equity)
+    out["Gain (loss) on financial leverage"] = 100 * leverage * spread
+    out["Operating ROA (RNOA)"] = 100 * roa
+    out["Spread"] = 100 * spread
+    out["NOPAT/Sales"] = 100 * divide(a.oiadp * after_tax, a.sale)
+    out["Interest after tax/Net debt"] = 100 * nbc
+    out["NWC/Sales"] = 100 * divide(nwc, a.sale)
+    out["NLTA/Sales"] = 100 * divide(assets - nwc, a.sale)
+    out["Financial leverage"] = leverage
+    out["Sales/Net operating assets"] = divide(a.sale, noa)
+    return out
+
+
+def comparison(data, company, peers, years, metric):
+    subset = data[data.fyear.between(*years)]
+    result = pd.DataFrame(index=pd.Index(range(years[0], years[1] + 1), name="Fiscal year"))
+    result["Company"] = subset.loc[subset.gvkey.eq(company)].set_index("fyear")[metric]
+    peer_data = subset.loc[subset.gvkey.isin(set(peers) - {company})]
+    stats = peer_data.groupby("fyear")[metric].agg(["count", "median"])
+    result["Peer count"] = stats["count"].reindex(result.index, fill_value=0)
+    result["Peer median"] = stats["median"].where(stats["count"].ge(3))
+    return result
