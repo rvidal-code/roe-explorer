@@ -5,6 +5,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from analysis_tab import render_analysis
 from metrics import UNITS, calculate, comparison
 
 st.set_page_config(page_title="Return on Equity Explorer", layout="wide")
@@ -35,16 +36,16 @@ company = by_label[selection]
 row = companies.loc[company]
 if row.busdesc:
     st.caption(row.busdesc)
-left, right = st.columns(2)
-metric = left.selectbox("Metric", list(UNITS))
+
+
 history = financials.loc[financials.gvkey.eq(company)]
 first, last = int(history.fyear.min()), int(history.fyear.max())
 if first == last:
     years = (first, last)
-    right.write(f"Fiscal year {first}")
+    st.write(f"Fiscal year {first}")
 else:
     end = max(first, min(2025, last))
-    years = right.slider("Fiscal years", first, last, (max(first, end - 5), end),
+    years = st.slider("Fiscal years", first, last, (max(first, end - 5), end),
                          key=f"years_{company}")
 
 # Only suggest peers that have at least one observation in the chosen period.
@@ -59,59 +60,64 @@ with st.expander(f"Competitor basket · {row.peer_group or 'Unclassified'}"):
                             [labels[k] for k in defaults], key=key)
     peers = [by_label[label] for label in chosen]
 
-result = comparison(financials, company, peers, years, metric)
-benchmark = "Peer median" if set(peers) == set(defaults) else "Custom peer median"
-company_label = row.tic or row.conm
-bars = result.rename(columns={"Company": company_label, "Peer median": benchmark}).reset_index()
-bars = bars.melt(id_vars=["Fiscal year", "Peer count"], var_name="Series", value_name="Value")
-title = f"{metric} ({years[0]}–{years[1]})"
-chart = alt.Chart(bars).mark_bar().encode(
-    x=alt.X("Fiscal year:O", axis=alt.Axis(labelAngle=0)), xOffset="Series:N",
-    y=alt.Y("Value:Q", title=f"{metric} ({UNITS[metric]})"),
-    color=alt.Color("Series:N", scale=alt.Scale(domain=[company_label, benchmark],
-                    range=["#116466", "#ad7b40"]), legend=alt.Legend(title=None, orient="top")),
-    tooltip=["Fiscal year:O", "Series:N", alt.Tooltip("Value:Q", format=".2f"), "Peer count:Q"],
-).properties(height=330, title=alt.TitleParams(title, subtitle=row.conm, anchor="start"))
-st.altair_chart(chart, use_container_width=True)
-low = result.index[result["Peer count"] < 3]
-if len(low):
-    st.warning("Industry Sample size low, not enough comparable companies. Fiscal years: "
-               + ", ".join(map(str, low)))
-missing = result.index[result.Company.isna()]
-selected = history.loc[history.fyear.between(*years)]
-without_expense = selected.loc[selected.missing_interest_expense]
-if not without_expense.empty:
-    for income_missing, rows in without_expense.groupby("missing_interest_income"):
-        items = "**interest expense** and **interest income**" if income_missing else "**interest expense**"
-        periods = ", ".join(rows.fyear.astype(str))
-        st.caption(f"Compustat has no separate {items} data for {company_label} in FY {periods}. "
-                   "Without interest expense, the app cannot calculate interest after tax/net debt, "
-                   "operating ROA (RNOA), spread, or gain (loss) on financial leverage.")
-    if metric in {"Interest after tax/Net debt", "Operating ROA (RNOA)", "Spread",
-                  "Gain (loss) on financial leverage"}:
-        missing = missing.difference(without_expense.fyear)
-if len(missing):
-    st.caption("Company metric unavailable for " + ", ".join(map(str, missing)) + ".")
+decomposition, analysis = st.tabs(["Additive ROE decomposition", "Complementary analysis"])
+with decomposition:
+    metric = st.selectbox("Metric", list(UNITS))
+    result = comparison(financials, company, peers, years, metric)
+    benchmark = "Peer median" if set(peers) == set(defaults) else "Custom peer median"
+    company_label = row.tic or row.conm
+    bars = result.rename(columns={"Company": company_label, "Peer median": benchmark}).reset_index()
+    bars = bars.melt(id_vars=["Fiscal year", "Peer count"], var_name="Series", value_name="Value")
+    title = f"{metric} ({years[0]}–{years[1]})"
+    chart = alt.Chart(bars).mark_bar().encode(
+        x=alt.X("Fiscal year:O", axis=alt.Axis(labelAngle=0)), xOffset="Series:N",
+        y=alt.Y("Value:Q", title=f"{metric} ({UNITS[metric]})"),
+        color=alt.Color("Series:N", scale=alt.Scale(domain=[company_label, benchmark],
+                        range=["#116466", "#ad7b40"]), legend=alt.Legend(title=None, orient="top")),
+        tooltip=["Fiscal year:O", "Series:N", alt.Tooltip("Value:Q", format=".2f"), "Peer count:Q"],
+    ).properties(height=330, title=alt.TitleParams(title, subtitle=row.conm, anchor="start"))
+    st.altair_chart(chart, use_container_width=True)
+    low = result.index[result["Peer count"] < 3]
+    if len(low):
+        st.warning("Industry Sample size low, not enough comparable companies. Fiscal years: "
+                   + ", ".join(map(str, low)))
+    missing = result.index[result.Company.isna()]
+    selected = history.loc[history.fyear.between(*years)]
+    without_expense = selected.loc[selected.missing_interest_expense]
+    if not without_expense.empty:
+        for income_missing, rows in without_expense.groupby("missing_interest_income"):
+            items = "**interest expense** and **interest income**" if income_missing else "**interest expense**"
+            periods = ", ".join(rows.fyear.astype(str))
+            st.caption(f"Compustat has no separate {items} data for {company_label} in FY {periods}. "
+                       "Without interest expense, the app cannot calculate interest after tax/net debt, "
+                       "operating ROA (RNOA), spread, or gain (loss) on financial leverage.")
+        if metric in {"Interest after tax/Net debt", "Operating ROA (RNOA)", "Spread",
+                      "Gain (loss) on financial leverage"}:
+            missing = missing.difference(without_expense.fyear)
+    if len(missing):
+        st.caption("Company metric unavailable for " + ", ".join(map(str, missing)) + ".")
 
-with st.expander("ROE decomposition by fiscal year", expanded=True):
-    columns = ["Operating ROA (RNOA)", "Financial leverage", "Interest after tax/Net debt",
-               "Spread", "Gain (loss) on financial leverage", "ROE"]
-    table = selected.set_index("fyear")[columns]
-    table.index.name = "Fiscal year"
-    st.dataframe(table.rename(columns={m: f"{m} ({UNITS[m]})" for m in columns}).round(2),
-                 use_container_width=True)
-with st.expander("Calculation and peer definitions"):
-    st.write("ROE uses common earnings divided by average common equity. The financing "
-             "contribution equals financial leverage × (operating ROA − after-tax net borrowing cost). "
-             "Net debt equals current debt plus long-term debt less cash and short-term investments. "
-             "Net operating assets equal common equity plus net debt in this common-shareholder model.")
-    st.write("Operating ROA includes special items and discontinued operations. Its numerator is "
-             "common earnings plus after-tax net interest expense. NOPAT/Sales separately uses operating "
-             "income after depreciation times one minus the effective tax rate. The effective rate is "
-             "total taxes divided by pretax income, including tax benefits.")
-    st.write("Returns use opening and closing balances in the same currency and consecutive fiscal years. "
-             "Working capital and net long-term operating assets use closing balances. For companies "
-             "and peers, missing interest income is assumed zero. Other missing required inputs "
-             "and zero denominators produce a blank. A negative net debt balance represents net cash.")
-    st.write("Default groups use product-description rules, then GICS sub-industry or SIC. "
-             "Each year's median requires three other companies with that metric. Source: WRDS Compustat North America.")
+    with st.expander("ROE decomposition by fiscal year", expanded=True):
+        columns = ["Operating ROA (RNOA)", "Financial leverage", "Interest after tax/Net debt",
+                   "Spread", "Gain (loss) on financial leverage", "ROE"]
+        table = selected.set_index("fyear")[columns]
+        table.index.name = "Fiscal year"
+        st.dataframe(table.rename(columns={m: f"{m} ({UNITS[m]})" for m in columns}).round(2),
+                     use_container_width=True)
+    with st.expander("Calculation and peer definitions"):
+        st.write("ROE uses common earnings divided by average common equity. The financing "
+                 "contribution equals financial leverage × (operating ROA − after-tax net borrowing cost). "
+                 "Net debt equals current debt plus long-term debt less cash and short-term investments. "
+                 "Net operating assets equal common equity plus net debt in this common-shareholder model.")
+        st.write("Operating ROA includes special items and discontinued operations. Its numerator is "
+                 "common earnings plus after-tax net interest expense. NOPAT/Sales separately uses operating "
+                 "income after depreciation times one minus the effective tax rate. The effective rate is "
+                 "total taxes divided by pretax income, including tax benefits.")
+        st.write("Returns use opening and closing balances in the same currency and consecutive fiscal years. "
+                 "Working capital and net long-term operating assets use closing balances. For companies "
+                 "and peers, missing interest income is assumed zero. Other missing required inputs "
+                 "and zero denominators produce a blank. A negative net debt balance represents net cash.")
+        st.write("Default groups use product-description rules, then GICS sub-industry or SIC. "
+                 "Each year's median requires three other companies with that metric. Source: WRDS Compustat North America.")
+with analysis:
+    render_analysis(financials, company, peers, years, row.conm)

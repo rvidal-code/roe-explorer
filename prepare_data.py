@@ -25,6 +25,10 @@ def prepare(source):
                       low_memory=False)
     # Retain the latest fiscal close when Compustat supplies two in one fiscal year.
     raw = raw.sort_values("datadate").drop_duplicates(["gvkey", "fyear"], keep="last")
+    raw = raw.loc[raw.costat.eq("A")].copy()
+    if "busdesc" not in raw:
+        previous = pd.read_csv(DATA / "companies.csv.gz", dtype=str).set_index("gvkey")
+        raw["busdesc"] = raw.gvkey.map(previous.busdesc)
     fields = ["gvkey", "tic", "conm", "busdesc", "gsubind", "sic"]
     companies = raw.groupby("gvkey")[fields[1:]].last().reset_index().fillna("")
     banks = companies.sic.str.match(r"60|63") | companies.gsubind.str.startswith(("4010", "4030"))

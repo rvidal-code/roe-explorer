@@ -50,6 +50,18 @@ def calculate(frame):
     out["NLTA/Sales"] = 100 * divide(assets - nwc, a.sale)
     out["Financial leverage"] = leverage
     out["Sales/Net operating assets"] = divide(a.sale, noa)
+    out["Operating margin (%)"] = 100 * divide(earnings + cost, a.sale)
+    out["Common earnings"] = earnings
+    out["Average common equity"] = equity
+    out["Equity / assets"] = divide(equity, average(a["at"]))
+    out["Currency"] = a.curcd
+    out["Adjusted shares"] = a.csho * a.ajex.where(a.ajex.gt(0))
+    out["Common repurchases"] = a.prstkcc.fillna(a.prstkc - a.prstkpc)
+    out["Common issuance"] = a.scstkc
+    out["Total repurchases"] = a.prstkc.fillna(a.prstkcc + a.prstkpc)
+    out["Total issuance"] = a.sstk
+    out["Free cash flow"] = a.oancf - a.capx
+    out["Total dividends"] = a.dvt
     return out
 
 
