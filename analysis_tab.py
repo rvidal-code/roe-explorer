@@ -21,7 +21,7 @@ def render_analysis(data, company, peers, years, name):
             st.altair_chart(alt.Chart(plot).mark_bar().encode(
                 x=alt.X("FY:O", axis=alt.Axis(labelAngle=0)), xOffset="Series:N",
                 y=alt.Y("Value:Q", title=unit), color=alt.Color("Series:N", legend=alt.Legend(title=None)),
-                tooltip=tooltip).properties(title=alt.TitleParams(f"{title} ({period})", subtitle=name)),
+                tooltip=tooltip).properties(title=alt.TitleParams(f"{title} ({period})", subtitle=name, subtitleColor="#FFFFFF")),
                 use_container_width=True)
         else:
             st.caption(f"{title} is unavailable for {period}.")
@@ -41,7 +41,7 @@ def render_analysis(data, company, peers, years, name):
             y=alt.Y("Start:Q", title="ROE (%)"), y2="End:Q",
             color=alt.condition("datum.Contribution < 0", alt.value("#ad7b40"), alt.value("#116466")),
             tooltip=["Step", alt.Tooltip("Contribution:Q", format=".2f")]).properties(
-                title=alt.TitleParams(f"ROE change ({period})", subtitle=name)), use_container_width=True)
+                title=alt.TitleParams(f"ROE change ({period})", subtitle=name, subtitleColor="#FFFFFF")), use_container_width=True)
     else:
         st.caption("Choose two different endpoint years with complete ROE decompositions.")
 
