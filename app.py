@@ -63,63 +63,70 @@ with st.expander(f"Competitor basket · {row.peer_group or 'Unclassified'}"):
                             [labels[k] for k in defaults], key=key)
     peers = [by_label[label] for label in chosen]
 
-methodology, decomposition, classic, analysis = st.tabs([
-    "Methodology", "Additive ROE (Nissim–Penman)", "3-step DuPont", "Complementary analysis"
+methodology, decomposition, classic, extended, analysis = st.tabs([
+    "Methodology", "Additive ROE (Nissim–Penman)", "3-step DuPont", "5-step DuPont", "Complementary analysis"
 ])
 with methodology:
     st.markdown("""
-### What drives return on common equity?
-Both tabs explain the same annual return. **ROE = common earnings ÷ average common equity.**
-Common earnings are net income less preferred dividends. Nissim and Penman call this return **ROCE**.
+### What does return on equity tell you?
+Return on common equity (ROE) measures how much a company earns on its common shareholders’ investment.
+The app divides net income less preferred dividends by average common equity. A rising ROE can reflect
+higher earnings, a smaller equity base, or both. The decompositions help identify what changed.
 
 #### Additive ROE (Nissim–Penman)
-**ROE = return on net operating assets (RNOA) + financial leverage × spread**
+**ROE = return on net operating assets + financial leverage × spread**
 
-| Chart metric | How the app calculates it |
-| --- | --- |
-| Operating ROA (RNOA) | (Common earnings + after-tax net interest expense) ÷ average net operating assets |
-| Financial leverage | Average net debt ÷ average common equity |
-| Interest after tax/Net debt (net borrowing cost) | After-tax net interest expense ÷ average net debt |
-| Spread | RNOA less net borrowing cost, in percentage points |
-| Gain (loss) on financial leverage | Financial leverage × spread, in percentage points |
+Return on net operating assets (RNOA) measures operating profitability. The app adds after-tax net
+interest expense back to common earnings and divides by average net operating assets. Net operating
+assets equal common equity plus net debt. Here, net debt means current and long-term debt less cash
+and short-term investments.
 
-Suppose RNOA is 12%, borrowing costs are 4%, and net debt is half of common equity.
-The 8-point spread adds 4 percentage points to ROE (0.5 × 8), bringing it to **16%**.
-With positive leverage, a negative spread reduces ROE. For a net-cash company with
-positive equity, leverage is negative, so the sign of the financing contribution reverses.
+The spread is the difference between RNOA and the after-tax net borrowing cost. Financial leverage
+is average net debt divided by average common equity. Multiplying leverage by the spread gives the
+financing gain or loss. For a net borrower with positive equity, borrowing raises ROE when operations
+earn more than borrowing costs. For a company with net cash and positive equity, leverage is negative,
+so the same spread has the opposite effect.
 
-The app approximates net financial obligations with current debt plus long-term debt less cash
-and short-term investments. Net operating assets equal common equity plus that net debt.
-After-tax net interest expense equals interest expense less interest income, multiplied by
-one minus the effective tax rate (income taxes ÷ pretax income).
-
-#### 3-step DuPont
+#### Three-step DuPont
 **ROE = net profit margin × total asset turnover × equity multiplier**
 
-| Factor | How the app calculates it | What it tells you |
-| --- | --- | --- |
-| Net profit margin | Common earnings ÷ sales | How much of each sales dollar reaches common shareholders |
-| Total asset turnover | Sales ÷ average total assets | How much revenue each dollar of assets generates |
-| Equity multiplier | Average total assets ÷ average common equity | How many dollars of assets each dollar of common equity supports |
+Net profit margin measures the share of sales earned by common shareholders. Total asset turnover
+measures sales relative to average assets. The equity multiplier shows how much in assets the company
+supports with each dollar of common equity. Read the factors together. A higher multiplier can sustain
+ROE even as margins narrow, while higher turnover can lift ROE through more productive use of assets.
 
-A 5% margin, 1.6× turnover, and a 2× equity multiplier also produce **16% ROE**.
-If margin and turnover hold steady while the multiplier rises, the increase in ROE comes
-from a smaller equity base relative to assets. The buyback and equity charts in
-Complementary analysis can help explain that change.
+#### Five-step DuPont
+**Five-step return = (operating profit margin × total asset turnover − interest expense rate) × equity multiplier × tax retention rate**
+
+The extended analysis explains how borrowing costs and taxes affect profitability. Operating profit margin
+uses earnings before interest and taxes (EBIT) divided by sales. The app reconstructs EBIT by adding
+interest expense to pretax income, so it includes nonoperating items already in pretax income.
+Multiplying this margin by asset turnover gives the return on assets before interest and taxes.
+
+The interest expense rate measures interest relative to average total assets. Subtracting it gives the
+pretax return on assets. The equity multiplier expresses that return relative to common equity, and the
+tax retention rate applies the share of pretax income left after income taxes. Higher interest expense
+can offset the benefit of leverage. A tax benefit can also raise the return even when operating
+profitability is unchanged.
+
+The five-step calculation uses pretax income less income taxes. Reported common earnings can differ
+because of preferred dividends or other items outside that calculation. The fiscal-year table shows
+the difference in percentage points as the **common earnings adjustment**. Adding it to the five-step
+return gives the app’s ROE.
 
 #### Reading the charts
-Nissim and Penman present equation (4) using beginning balances. Here, both decompositions
-average opening and closing balance sheets from consecutive fiscal years in the same currency.
-Missing required inputs and zero denominators leave gaps. Missing interest income is treated
-as zero. Each peer bar is the median for that metric among at least three other companies.
-Because each median is calculated separately, combining peer medians can give a different
-result from median ROE.
+Compare the company with its own history and with peers that sell similar products. Each peer median
+requires at least three other companies with data for that metric. The peers contributing to a median
+can change across years and factors, so their component medians need not reproduce median ROE.
+
+The app averages opening and closing balances for consecutive years in the same currency. Nissim and
+Penman present their identity using beginning balances. Missing interest income is treated as zero in
+the additive model. A missing required input or a zero denominator leaves the affected metric blank.
 
 #### Sources
-Doron Nissim and Stephen H. Penman (2001), *Review of Accounting Studies*, 6, 109–154.
-[Ratio Analysis and Equity Valuation: From Research to Practice, p. 116, equation (4)](https://business.columbia.edu/sites/default/files-efs/imce-uploads/dnissim/publications/Ratio_analysis_and_equity_valuation_From_research_to_practice.pdf#page=8)
+Wayne Pinsent, Investopedia. [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp)
 
-Wayne Pinsent (2024), Investopedia. [Decoding DuPont Analysis, “Three-Step DuPont”](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp)
+Doron Nissim and Stephen H. Penman, *Review of Accounting Studies*. [Ratio Analysis and Equity Valuation: From Research to Practice](https://business.columbia.edu/sites/default/files-efs/imce-uploads/dnissim/publications/Ratio_analysis_and_equity_valuation_From_research_to_practice.pdf#page=8)
 
 Financial data come from WRDS Compustat North America annual fundamentals.
 """)
@@ -183,12 +190,8 @@ with decomposition:
                  "and zero denominators produce a blank. A negative net debt balance represents net cash.")
         st.write("Default groups use product-description rules, then GICS sub-industry or SIC. "
                  "Each year's median requires three other companies with that metric. Source: WRDS Compustat North America.")
-with classic:
-    st.markdown("**ROE = Net profit margin × Total asset turnover × Equity multiplier**")
-    st.caption("Net profit margin divides common earnings by sales. Turnover divides sales by "
-               "average total assets. The equity multiplier divides average total assets by average common equity.")
-    units = {"Net profit margin": "%", "Total asset turnover": "×", "Equity multiplier": "×", "ROE": "%"}
-    factor = st.selectbox("Metric", list(units), key="classic_metric")
+def render_dupont(units, widget_key):
+    factor = st.selectbox("Metric", list(units), key=widget_key)
     values = comparison(financials, company, peers, years, factor)
     plot = values.rename_axis("Fiscal year").reset_index().melt(
         id_vars=["Fiscal year", "Peer count"], var_name="Series", value_name="Value")
@@ -208,5 +211,17 @@ with classic:
     factors = selected.set_index("fyear")[list(units)].rename_axis("Fiscal year")
     st.dataframe(factors.rename(columns={k: f"{k} ({v})" for k, v in units.items()}).round(3),
                  use_container_width=True)
+with classic:
+    st.markdown("**ROE = net profit margin × total asset turnover × equity multiplier**")
+    render_dupont({"Net profit margin": "%", "Total asset turnover": "×", "Equity multiplier": "×", "ROE": "%"},
+                  "classic_metric")
+with extended:
+    st.markdown("**Five-step return = (operating profit margin × total asset turnover − interest expense rate) "
+                "× equity multiplier × tax retention rate**")
+    st.caption("The common earnings adjustment reconciles the five-step return to reported common earnings "
+               "divided by average common equity. Rates are shown as percentages.")
+    render_dupont({"Operating profit margin": "%", "Total asset turnover": "×", "Interest expense rate": "%",
+                   "Equity multiplier": "×", "Tax retention rate": "%", "Five-step return": "%",
+                   "Common earnings adjustment": "pp", "ROE": "%"}, "extended_metric")
 with analysis:
     render_analysis(financials, company, peers, years, row.conm)
