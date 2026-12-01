@@ -75,7 +75,8 @@ with decomposition:
         color=alt.Color("Series:N", scale=alt.Scale(domain=[company_label, benchmark],
                         range=["#116466", "#ad7b40"]), legend=alt.Legend(title=None, orient="top")),
         tooltip=["Fiscal year:O", "Series:N", alt.Tooltip("Value:Q", format=".2f"), "Peer count:Q"],
-    ).properties(height=330, title=alt.TitleParams(title, subtitle=row.conm, anchor="start"))
+    ).properties(height=330, title=alt.TitleParams(title, subtitle=row.conm,
+                                                  subtitleColor="#FFFFFF", anchor="start"))
     st.altair_chart(chart, use_container_width=True)
     low = result.index[result["Peer count"] < 3]
     if len(low):
