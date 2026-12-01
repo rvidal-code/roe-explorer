@@ -1,28 +1,31 @@
-from inspect import getsource
 from pathlib import Path
+from runpy import run_path
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
 from analysis_tab import render_analysis
-from metrics import UNITS, calculate, comparison
+from metrics import UNITS, comparison
 
 st.set_page_config(page_title="Return on Equity Explorer", layout="wide")
 DATA = Path(__file__).parent / "data"
+FORMULAS = Path(__file__).with_name("metrics.py")
 
 
 @st.cache_resource
-def load(calculation_source):
+def load(formula_version):
     # Reuse read-only data across sessions. Viewer edits live in widget state.
     directory = pd.read_csv(DATA / "companies.csv.gz", dtype=str).fillna("").set_index("gvkey")
     raw = pd.read_csv(DATA / "fundamentals.csv.gz", dtype={"gvkey": str})
+    # A running Cloud session can retain the previous import after a deployment.
+    calculate = run_path(str(FORMULAS))["calculate"]
     return directory.sort_values("conm"), calculate(raw)
 
 
 st.title("Return on Equity Explorer")
 # Include the imported formula code in Streamlit's cache key after deployments.
-companies, financials = load(getsource(calculate))
+companies, financials = load(FORMULAS.read_bytes())
 labels = {key: f"{name} · {ticker or key}" for key, name, ticker in
           zip(companies.index, companies.conm, companies.tic)}
 duplicates = pd.Series(labels).duplicated(keep=False)
