@@ -60,7 +60,9 @@ with st.expander(f"Competitor basket · {row.peer_group or 'Unclassified'}"):
                             [labels[k] for k in defaults], key=key)
     peers = [by_label[label] for label in chosen]
 
-decomposition, analysis = st.tabs(["Additive ROE decomposition", "Complementary analysis"])
+decomposition, classic, analysis = st.tabs([
+    "5-step ROE decomposition", "3-step ROE decomposition", "Complementary analysis"
+])
 with decomposition:
     metric = st.selectbox("Metric", list(UNITS))
     result = comparison(financials, company, peers, years, metric)
@@ -120,5 +122,30 @@ with decomposition:
                  "and zero denominators produce a blank. A negative net debt balance represents net cash.")
         st.write("Default groups use product-description rules, then GICS sub-industry or SIC. "
                  "Each year's median requires three other companies with that metric. Source: WRDS Compustat North America.")
+with classic:
+    st.markdown("**ROE = Net profit margin × Total asset turnover × Equity multiplier**")
+    st.caption("Net profit margin divides common earnings by sales. Turnover divides sales by "
+               "average total assets. The equity multiplier divides average total assets by average common equity.")
+    units = {"Net profit margin": "%", "Total asset turnover": "×", "Equity multiplier": "×", "ROE": "%"}
+    factor = st.selectbox("Metric", list(units), key="classic_metric")
+    values = comparison(financials, company, peers, years, factor)
+    plot = values.rename_axis("Fiscal year").reset_index().melt(
+        id_vars=["Fiscal year", "Peer count"], var_name="Series", value_name="Value")
+    plot["Series"] = plot.Series.replace({"Company": company_label, "Peer median": benchmark})
+    st.altair_chart(alt.Chart(plot).mark_bar().encode(
+        x=alt.X("Fiscal year:O", axis=alt.Axis(labelAngle=0)), xOffset="Series:N",
+        y=alt.Y("Value:Q", title=f"{factor} ({units[factor]})"),
+        color=alt.Color("Series:N", scale=alt.Scale(domain=[company_label, benchmark],
+                        range=["#116466", "#ad7b40"]), legend=alt.Legend(title=None, orient="top")),
+        tooltip=["Fiscal year:O", "Series:N", alt.Tooltip("Value:Q", format=".2f"), "Peer count:Q"]
+    ).properties(height=330, title=alt.TitleParams(f"{factor} ({years[0]}–{years[1]})",
+                 subtitle=row.conm, subtitleColor="#FFFFFF", anchor="start")), use_container_width=True)
+    low = values.index[values["Peer count"] < 3]
+    if len(low):
+        st.warning("Industry Sample size low, not enough comparable companies. Fiscal years: "
+                   + ", ".join(map(str, low)))
+    factors = selected.set_index("fyear")[list(units)].rename_axis("Fiscal year")
+    st.dataframe(factors.rename(columns={k: f"{k} ({v})" for k, v in units.items()}).round(3),
+                 use_container_width=True)
 with analysis:
     render_analysis(financials, company, peers, years, row.conm)

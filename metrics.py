@@ -41,6 +41,11 @@ def calculate(frame):
     out["missing_interest_expense"] = a.xint.isna()
     out["missing_interest_income"] = a.idit.isna()
     out["ROE"] = 100 * divide(earnings, equity)
+    # Use the same average balances in all three factors so their product equals ROE.
+    total_assets = average(a["at"])
+    out["Net profit margin"] = 100 * divide(earnings, a.sale)
+    out["Total asset turnover"] = divide(a.sale, total_assets)
+    out["Equity multiplier"] = divide(total_assets, equity)
     out["Gain (loss) on financial leverage"] = 100 * leverage * spread
     out["Operating ROA (RNOA)"] = 100 * roa
     out["Spread"] = 100 * spread
@@ -53,7 +58,7 @@ def calculate(frame):
     out["Operating margin (%)"] = 100 * divide(earnings + cost, a.sale)
     out["Common earnings"] = earnings
     out["Average common equity"] = equity
-    out["Equity / assets"] = divide(equity, average(a["at"]))
+    out["Equity / assets"] = divide(equity, total_assets)
     out["Currency"] = a.curcd
     out["Adjusted shares"] = a.csho * a.ajex.where(a.ajex.gt(0))
     out["Common repurchases"] = a.prstkcc.fillna(a.prstkc - a.prstkpc)
