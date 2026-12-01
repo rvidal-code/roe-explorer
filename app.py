@@ -63,8 +63,8 @@ with st.expander(f"Competitor basket · {row.peer_group or 'Unclassified'}"):
                             [labels[k] for k in defaults], key=key)
     peers = [by_label[label] for label in chosen]
 
-methodology, decomposition, classic, extended, analysis = st.tabs([
-    "Methodology", "Additive ROE (Nissim–Penman)", "3-step DuPont", "5-step DuPont", "Complementary analysis"
+methodology, classic, extended, decomposition, analysis = st.tabs([
+    "Methodology", "3-step DuPont", "5-step DuPont", "Additive ROE (Nissim–Penman)", "Complementary analysis"
 ])
 with methodology:
     st.markdown("""
@@ -72,20 +72,6 @@ with methodology:
 Return on common equity (ROE) measures how much a company earns on its common shareholders’ investment.
 The app divides net income less preferred dividends by average common equity. A rising ROE can reflect
 higher earnings, a smaller equity base, or both. The decompositions help identify what changed.
-
-#### Additive ROE (Nissim–Penman)
-**ROE = return on net operating assets + financial leverage × spread**
-
-Return on net operating assets (RNOA) measures operating profitability. The app adds after-tax net
-interest expense back to common earnings and divides by average net operating assets. Net operating
-assets equal common equity plus net debt. Here, net debt means current and long-term debt less cash
-and short-term investments.
-
-The spread is the difference between RNOA and the after-tax net borrowing cost. Financial leverage
-is average net debt divided by average common equity. Multiplying leverage by the spread gives the
-financing gain or loss. For a net borrower with positive equity, borrowing raises ROE when operations
-earn more than borrowing costs. For a company with net cash and positive equity, leverage is negative,
-so the same spread has the opposite effect.
 
 #### Three-step DuPont
 **ROE = net profit margin × total asset turnover × equity multiplier**
@@ -113,6 +99,20 @@ The five-step calculation uses pretax income less income taxes. Reported common 
 because of preferred dividends or other items outside that calculation. The fiscal-year table shows
 the difference in percentage points as the **common earnings adjustment**. Adding it to the five-step
 return gives the app’s ROE.
+
+#### Additive ROE (Nissim–Penman)
+**ROE = return on net operating assets + financial leverage × spread**
+
+Return on net operating assets (RNOA) measures operating profitability. The app adds after-tax net
+interest expense back to common earnings and divides by average net operating assets. Net operating
+assets equal common equity plus net debt. Here, net debt means current and long-term debt less cash
+and short-term investments.
+
+The spread is the difference between RNOA and the after-tax net borrowing cost. Financial leverage
+is average net debt divided by average common equity. Multiplying leverage by the spread gives the
+financing gain or loss. For a net borrower with positive equity, borrowing raises ROE when operations
+earn more than borrowing costs. For a company with net cash and positive equity, leverage is negative,
+so the same spread has the opposite effect.
 
 #### Reading the charts
 Compare the company with its own history and with peers that sell similar products. Each peer median
