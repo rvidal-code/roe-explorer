@@ -46,6 +46,13 @@ def calculate(frame):
     out["Net profit margin"] = 100 * divide(earnings, a.sale)
     out["Total asset turnover"] = divide(a.sale, total_assets)
     out["Equity multiplier"] = divide(total_assets, equity)
+    # Reconstruct EBIT on the same pretax basis as the interest and tax terms.
+    out["Operating profit margin"] = 100 * divide(a.pi + a.xint, a.sale)
+    out["Interest expense rate"] = 100 * divide(a.xint, total_assets)
+    out["Tax retention rate"] = 100 * after_tax
+    pretax_return = out["Operating profit margin"] * out["Total asset turnover"] - out["Interest expense rate"]
+    out["Five-step return"] = pretax_return * out["Equity multiplier"] * after_tax
+    out["Common earnings adjustment"] = out["ROE"] - out["Five-step return"]
     out["Gain (loss) on financial leverage"] = 100 * leverage * spread
     out["Operating ROA (RNOA)"] = 100 * roa
     out["Spread"] = 100 * spread
