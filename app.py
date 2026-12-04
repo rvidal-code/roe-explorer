@@ -125,8 +125,9 @@ if method == "Hybrid similarity" and peers:
     st.caption("Suggested peers share wording or business themes and may serve different markets. "
                "Open Competitor basket to review descriptions and edit the comparison.")
 
-methodology, classic, extended, decomposition, analysis = st.tabs([
-    "Methodology", "3-step DuPont", "5-step DuPont", "Additive ROE (Nissim–Penman)", "Complementary analysis"
+methodology, classic, extended, decomposition, analysis, source_tab, credits_tab = st.tabs([
+    "Methodology", "3-step DuPont", "5-step DuPont", "Additive ROE (Nissim–Penman)", "Complementary analysis",
+    "App Source Code", "Code Sources & Attribution"
 ])
 with methodology:
     st.markdown("""
@@ -311,3 +312,50 @@ with extended:
 with analysis:
     render_analysis = run_path(str(Path(__file__).with_name("analysis_tab.py")))["render_analysis"]
     render_analysis(financials, company, years, row.conm, row.tic)
+
+with source_tab:
+    st.header("Full Application Source Code")
+    st.markdown("[GitHub Repository](https://github.com/rvidal-code/roe-explorer) · Private repository")
+    st.write("Browse the files running this version of ROE Explorer. Start with metrics.py to trace a financial ratio.")
+    # Only display project code. Keep datasets and local settings out of the viewer.
+    files = {
+        "app.py": "Dashboard, company selection and peer comparisons",
+        "metrics.py": "Financial ratios and ROE decompositions",
+        "analysis_tab.py": "ROE bridge and complementary charts",
+        "prepare_data.py": "Compustat data preparation",
+        "collect_filings.py": "Business descriptions from SEC filings",
+        "prepare_peers.py": "Competitor scoring and ranking",
+        "requirements.txt": "Streamlit app dependencies",
+    }
+    filename = st.selectbox("Source file", list(files))
+    st.caption(files[filename])
+    code = Path(__file__).with_name(filename).read_text(encoding="utf-8")
+    st.code(code, language="python" if filename.endswith(".py") else "text", line_numbers=True)
+
+with credits_tab:
+    st.header("Code Sources & Attribution")
+    st.markdown("""
+### 1. AI Assistance
+
+**OpenAI ChatGPT and Codex** helped develop and debug the Python code, implement the ROE formulas, build the charts and prepare competitor rankings. The [AC420 example app](https://ac420example.streamlit.app/) provided the format for these two documentation tabs.
+
+### 2. Open-Source Libraries & Documentation
+
+- [Streamlit](https://docs.streamlit.io/) provides the tabs, filters and editable competitor basket.
+- [pandas](https://pandas.pydata.org/docs/) organizes annual statements, aligns fiscal years and calculates ratios and peer medians.
+- [Altair](https://altair-viz.github.io/) draws the comparison charts and ROE bridge.
+- [lxml](https://lxml.de/) reads filing HTML. [scikit-learn](https://scikit-learn.org/stable/) and [NumPy](https://numpy.org/doc/) support TF-IDF and similarity calculations.
+- [Hugging Face Tokenizers](https://huggingface.co/docs/tokenizers/) and [ONNX Runtime](https://onnxruntime.ai/docs/) run the [Sentence Transformers all-MiniLM-L6-v2 model](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) to compare business descriptions. The app loads rankings calculated in advance.
+
+### 3. Mathematical & Financial References
+
+- **Three-step and five-step DuPont.** Wayne Pinsent, [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp), Investopedia.
+- **Additive ROE.** Doron Nissim and Stephen H. Penman, [Ratio Analysis and Equity Valuation: From Research to Practice](https://business.columbia.edu/sites/default/files-efs/imce-uploads/dnissim/publications/Ratio_analysis_and_equity_valuation_From_research_to_practice.pdf), *Review of Accounting Studies* (2001).
+
+The Methodology tab explains how the app applies these frameworks to the available financial statement items.
+
+### 4. Data Sources
+
+- **S&P Global Compustat North America**, accessed through Boston University via [WRDS](https://wrds.wharton.upenn.edu/), supplies annual fundamentals, company summaries and industry classifications.
+- **[SEC EDGAR](https://www.sec.gov/edgar/search/)** supplies business descriptions from annual filings. The competitor basket identifies the source used for each match.
+""")
