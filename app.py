@@ -60,7 +60,7 @@ def load_peers(version):
 
 
 matches = load_peers((DATA / "competitors.csv.gz").stat().st_mtime_ns)
-groups = {"GICS sub-industry": "gsubind", "SIC industry": "sic", "Original peer group": "peer_group"}
+groups = {"GICS sub-industry": "gsubind", "SIC industry": "sic"}
 with st.expander("Competitor basket"):
     method = st.selectbox("Peer selection", ["Hybrid similarity", *groups, "Custom selection"])
     limit = None
