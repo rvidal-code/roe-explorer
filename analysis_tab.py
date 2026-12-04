@@ -3,7 +3,7 @@ import streamlit as st
 import pandas as pd
 
 
-def render_analysis(data, company, years, name):
+def render_analysis(data, company, years, name, ticker=None):
     history = data.loc[data.gvkey.eq(company) & data.fyear.between(*years)].set_index("fyear")
     history = history.reindex(range(years[0], years[1] + 1))
     period = f"{years[0]}–{years[1]}"
@@ -52,10 +52,20 @@ def render_analysis(data, company, years, name):
                 color=alt.condition("datum.Contribution < 0", alt.value("#ad7b40"), alt.value("#116466")),
                 tooltip=["Step", alt.Tooltip("Contribution:Q", format=".2f")]).properties(
                     title=alt.TitleParams(f"ROE change ({period})", subtitle=name, subtitleColor="#FFFFFF")), use_container_width=True)
+            st.caption("The middle bars show how much operating returns and the financing gain or loss "
+                       "each contributed to the change in ROE, in percentage points.")
+        elif years[0] == years[1]:
+            st.caption("Choose two different years to see the ROE bridge.")
         else:
-            st.caption("Choose two different endpoint years with complete ROE decompositions.")
-        st.caption("The middle bars show how much operating returns and the financing gain or loss "
-                   "each contributed to the change in ROE, in percentage points.")
+            # Only the first and last years are needed for the bridge.
+            endpoints = history.iloc[[0, -1]]
+            missing = endpoints.index[endpoints["missing_interest_expense"].eq(True).fillna(False)]
+            if len(missing):
+                dates = " and ".join(map(str, missing))
+                reason = f"Compustat has no separate interest expense for {ticker or name} in {dates}."
+            else:
+                reason = f"{ticker or name} needs a complete additive ROE decomposition in both years."
+            st.caption(f"Bridge data unavailable for the selected years. {reason}")
 
     with st.expander("Capital structure and financing"):
         bars("Debt and equity financing", ["Debt share", "Equity share"],
