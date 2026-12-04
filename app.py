@@ -310,4 +310,4 @@ with extended:
                    "Common earnings adjustment": "pp", "ROE": "%"}, "extended_metric")
 with analysis:
     render_analysis = run_path(str(Path(__file__).with_name("analysis_tab.py")))["render_analysis"]
-    render_analysis(financials, company, years, row.conm)
+    render_analysis(financials, company, years, row.conm, row.tic)
