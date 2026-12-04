@@ -16,6 +16,8 @@ FORMULAS = Path(__file__).with_name("metrics.py")
 def load(formula_version, data_version):
     # Reuse read-only data across sessions. Viewer edits live in widget state.
     directory = pd.read_csv(DATA / "companies.csv.gz", dtype=str).fillna("").set_index("gvkey")
+    profiles = pd.read_csv(DATA / "profiles.csv.gz", dtype=str).fillna("").set_index("gvkey")
+    directory = directory.join(profiles)
     raw = pd.read_csv(DATA / "fundamentals.csv.gz", dtype={"gvkey": str})
     # A running Cloud session can retain the previous import after a deployment.
     calculate = run_path(str(FORMULAS))["calculate"]
@@ -24,7 +26,8 @@ def load(formula_version, data_version):
 
 st.title("Return on Equity Explorer")
 # Include the imported formula code in Streamlit's cache key after deployments.
-companies, financials = load(FORMULAS.read_bytes(), (DATA / "fundamentals.csv.gz").stat().st_mtime_ns)
+versions = [(DATA / file).stat().st_mtime_ns for file in ("fundamentals.csv.gz", "companies.csv.gz", "profiles.csv.gz")]
+companies, financials = load(FORMULAS.read_bytes(), versions)
 labels = {key: f"{name} · {ticker or key}" for key, name, ticker in
           zip(companies.index, companies.conm, companies.tic)}
 duplicates = pd.Series(labels).duplicated(keep=False)
@@ -60,7 +63,20 @@ def load_peers(version):
 
 matches = load_peers((DATA / "competitors.csv.gz").stat().st_mtime_ns)
 groups = {"GICS sub-industry": "gsubind", "SIC industry": "sic"}
+
+
+def show_source(profile):
+    if profile.url:
+        st.caption(f"Matching source · [{profile.source} filed {profile.filed}]({profile.url}) "
+                   f"· {int(profile.words):,} words analyzed")
+    elif int(profile.words):
+        st.caption(f"Matching source · Compustat summary · {profile.words} words analyzed")
+    else:
+        st.caption("No usable description for similarity matching.")
+
+
 with st.expander("Competitor basket"):
+    show_source(row)
     method = st.selectbox("Peer selection", ["Hybrid similarity", *groups, "Custom selection"])
     limit = None
     defaults = []
@@ -71,7 +87,7 @@ with st.expander("Competitor basket"):
     if method == "Hybrid similarity":
         limit = st.slider("Number of suggested competitors", 3, 25, 5)
         defaults = ranked.peer.head(limit).tolist()
-        st.caption("Based on a single snapshot of Compustat business descriptions. Review product overlap before using the median.")
+        st.caption("Review the source dates and product overlap below before using the peer median.")
         if not defaults:
             st.info("No ranked matches available for this period. Select peers manually or choose an industry group.")
     elif method in groups:
@@ -90,9 +106,17 @@ with st.expander("Competitor basket"):
     if not ranked.empty and st.checkbox("View competitor similarity scores"):
         details = ranked.rename(columns={"tfidf": "TF-IDF", "bert": "Sentence-BERT", "score": "Hybrid"}).copy()
         details.insert(0, "Company", details.peer.map(labels))
-        details["Business description"] = details.peer.map(companies.busdesc)
-        st.dataframe(details.drop(columns="peer"), use_container_width=True)
-        candidate = st.selectbox("Read a full description", ranked.peer.tolist(), format_func=labels.get)
+        details = details.join(companies[["source", "filed", "words", "url", "busdesc"]], on="peer")
+        details["words"] = details.words.astype(int)
+        details["url"] = details.url.replace("", None)
+        details = details.rename(columns={"gics": "GICS", "source": "Source", "filed": "Filed",
+                                          "words": "Words analyzed", "busdesc": "Compustat summary"})
+        columns = ["Company", "Hybrid", "TF-IDF", "Sentence-BERT", "GICS", "Source",
+                   "Filed", "Words analyzed", "url", "Compustat summary"]
+        st.dataframe(details[columns], use_container_width=True,
+                     column_config={"url": st.column_config.LinkColumn("Filing", display_text="Open")})
+        candidate = st.selectbox("Review a ranked company", ranked.peer.tolist(), format_func=labels.get)
+        show_source(companies.loc[candidate])
         st.write(companies.at[candidate, "busdesc"])
 
 edited = " · edited" if set(peers) != set(defaults) else ""
@@ -153,16 +177,18 @@ earn more than borrowing costs. For a company with net cash and positive equity,
 so the same spread has the opposite effect.
 
 #### How the app selects competitors
-The default basket uses the latest available Compustat business summaries across all fiscal years.
-These summaries are a single snapshot. Historical charts can therefore include peers whose businesses
-have changed since the period shown.
+The model looks for business sections in SEC annual filings, including Form 10-K Item 1,
+Form 20-F Item 4 and Canadian annual information forms filed with Form 40-F. It selects passages
+about products, services, customers, markets and operations. When extraction fails or a filing
+is unavailable, it uses the Compustat summary. Open Competitor basket to check each source.
+The short descriptions displayed in the app come from Compustat.
 
-Before scoring, the app removes common introductory names and geographic wording where it can
-recognize them. The basket displays the original descriptions for review.
-TF-IDF gives more weight to distinctive words and word pairs. Sentence-BERT (all-MiniLM-L6-v2)
-also recognizes related language, using up to the first 256 tokens of each description. The app ranks
-companies by the equally weighted average of the two cosine similarities. Scores measure textual
-similarity. Companies with similar descriptions can serve different markets.
+TF-IDF compares distinctive words and phrases. Sentence-BERT splits longer descriptions into
+passages of up to 256 tokens and combines their vectors before comparing firms. Each cosine
+similarity contributes 40% of the score. The remaining 20% rewards shared GICS classifications,
+with equal credit for sector, industry group, industry and sub-industry. Missing codes earn no
+classification credit. These weights are modeling choices. The same rankings apply across years,
+so historical comparisons can reflect information published later.
 
 The app saves the closest 25 matches and suggests the highest-ranked firms with observations in the
 selected period. Even the closest matches can be weak. Review descriptions in Competitor basket,
@@ -179,6 +205,8 @@ Penman present their identity using beginning balances. Missing interest income 
 the additive model. A missing required input or a zero denominator leaves the affected metric blank.
 
 #### Sources
+[SEC EDGAR annual filings](https://www.sec.gov/edgar/search/). Individual filing links appear in the competitor basket.
+
 [Sentence Transformers, all-MiniLM-L6-v2 model documentation](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
 
 Wayne Pinsent, Investopedia. [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp)
@@ -245,7 +273,7 @@ with decomposition:
                  "Working capital and net long-term operating assets use closing balances. For companies "
                  "and peers, missing interest income is assumed zero. Other missing required inputs "
                  "and zero denominators produce a blank. A negative net debt balance represents net cash.")
-        st.write("The default basket ranks Compustat descriptions using TF-IDF and Sentence-BERT. "
+        st.write("The default basket combines business text similarity and GICS overlap. "
                  "Each year's median requires three other companies with that metric. Source: WRDS Compustat North America.")
 def render_dupont(units, widget_key):
     factor = st.selectbox("Metric", list(units), key=widget_key)
