@@ -47,7 +47,9 @@ def render_analysis(data, company, years, name, ticker=None):
                                    "End": [start.ROE, middle, end.ROE, end.ROE]})
             bridge["Contribution"] = bridge.End - bridge.Start
             st.altair_chart(alt.Chart(bridge).mark_bar().encode(
-                x=alt.X("Step:N", sort=steps, axis=alt.Axis(labelAngle=0, title=None)),
+                x=alt.X("Step:N", sort=steps, axis=alt.Axis(
+                    labelAngle=0, title=None, labelLimit=0, labelOverlap=False,
+                    labelExpr="datum.label === 'Change in leverage gain' ? ['Change in', 'leverage gain'] : datum.label")),
                 y=alt.Y("Start:Q", title="ROE (%)"), y2="End:Q",
                 color=alt.condition("datum.Contribution < 0", alt.value("#ad7b40"), alt.value("#116466")),
                 tooltip=["Step", alt.Tooltip("Contribution:Q", format=".2f")]).properties(
