@@ -54,14 +54,53 @@ else:
 # Only suggest peers that have at least one observation in the chosen period.
 available = set(financials.loc[financials.fyear.between(*years), "gvkey"])
 choices = [key for key in ids if key != company and key in available]
-defaults = [key for key in choices if row.peer_group and companies.at[key, "peer_group"] == row.peer_group]
-with st.expander(f"Competitor basket · {row.peer_group or 'Unclassified'}"):
-    key = f"basket_{company}_{years[0]}_{years[1]}"
+@st.cache_resource
+def load_peers(version):
+    return pd.read_csv(DATA / "competitors.csv.gz", dtype={"gvkey": str, "peer": str}).set_index("gvkey")
+
+
+matches = load_peers((DATA / "competitors.csv.gz").stat().st_mtime_ns)
+groups = {"GICS sub-industry": "gsubind", "SIC industry": "sic", "Original peer group": "peer_group"}
+with st.expander("Competitor basket"):
+    method = st.selectbox("Peer selection", ["Hybrid similarity", *groups, "Custom selection"])
+    limit = None
+    defaults = []
+    ranked = matches.loc[matches.index == company].reset_index(drop=True)
+    ranked.index += 1
+    ranked.index.name = "Rank"
+    ranked = ranked[ranked.peer.isin(choices)]
+    if method == "Hybrid similarity":
+        limit = st.slider("Number of suggested competitors", 3, 25, 5)
+        defaults = ranked.peer.head(limit).tolist()
+        st.caption("Based on a single snapshot of Compustat business descriptions. Review product overlap before using the median.")
+        if not defaults:
+            st.info("No ranked matches available for this period. Select peers manually or choose an industry group.")
+    elif method in groups:
+        field = groups[method]
+        if row[field]:
+            st.caption(f"{method} · {row[field]}")
+            defaults = [k for k in choices if companies.at[k, field] == row[field]]
+        else:
+            st.info("This classification is unavailable. Select peers manually or choose another method.")
+    key = f"basket_{company}_{years[0]}_{years[1]}_{method}_{limit}"
     if st.button("Reset to default peers"):
         st.session_state[key] = [labels[k] for k in defaults]
     chosen = st.multiselect("Edit competitors", [labels[k] for k in choices],
                             [labels[k] for k in defaults], key=key)
     peers = [by_label[label] for label in chosen]
+    if not ranked.empty and st.checkbox("View competitor similarity scores"):
+        details = ranked.rename(columns={"tfidf": "TF-IDF", "bert": "Sentence-BERT", "score": "Hybrid"}).copy()
+        details.insert(0, "Company", details.peer.map(labels))
+        details["Business description"] = details.peer.map(companies.busdesc)
+        st.dataframe(details.drop(columns="peer"), use_container_width=True)
+        candidate = st.selectbox("Read a full description", ranked.peer.tolist(), format_func=labels.get)
+        st.write(companies.at[candidate, "busdesc"])
+
+edited = " · edited" if set(peers) != set(defaults) else ""
+st.caption(f"{method}{edited} · {len(peers)} selected peers")
+if method == "Hybrid similarity" and peers:
+    st.caption("Suggested peers share wording or business themes and may serve different markets. "
+               "Open Competitor basket to review descriptions and edit the comparison.")
 
 methodology, classic, extended, decomposition, analysis = st.tabs([
     "Methodology", "3-step DuPont", "5-step DuPont", "Additive ROE (Nissim–Penman)", "Complementary analysis"
@@ -114,6 +153,23 @@ financing gain or loss. For a net borrower with positive equity, borrowing raise
 earn more than borrowing costs. For a company with net cash and positive equity, leverage is negative,
 so the same spread has the opposite effect.
 
+#### How the app selects competitors
+The default basket uses the latest available Compustat business summaries across all fiscal years.
+These summaries are a single snapshot. Historical charts can therefore include peers whose businesses
+have changed since the period shown.
+
+Before scoring, the app removes common introductory names and geographic wording where it can
+recognize them. The basket displays the original descriptions for review.
+TF-IDF gives more weight to distinctive words and word pairs. Sentence-BERT (all-MiniLM-L6-v2)
+also recognizes related language, using up to the first 256 tokens of each description. The app ranks
+companies by the equally weighted average of the two cosine similarities. Scores measure textual
+similarity. Companies with similar descriptions can serve different markets.
+
+The app saves the closest 25 matches and suggests the highest-ranked firms with observations in the
+selected period. Even the closest matches can be weak. Review descriptions in Competitor basket,
+edit the selection, or switch to an industry classification. Companies without descriptions can still
+be selected manually.
+
 #### Reading the charts
 Compare the company with its own history and with peers that sell similar products. Each peer median
 requires at least three other companies with data for that metric. The peers contributing to a median
@@ -124,6 +180,8 @@ Penman present their identity using beginning balances. Missing interest income 
 the additive model. A missing required input or a zero denominator leaves the affected metric blank.
 
 #### Sources
+[Sentence Transformers, all-MiniLM-L6-v2 model documentation](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
+
 Wayne Pinsent, Investopedia. [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp)
 
 Doron Nissim and Stephen H. Penman, *Review of Accounting Studies*. [Ratio Analysis and Equity Valuation: From Research to Practice](https://business.columbia.edu/sites/default/files-efs/imce-uploads/dnissim/publications/Ratio_analysis_and_equity_valuation_From_research_to_practice.pdf#page=8)
@@ -188,7 +246,7 @@ with decomposition:
                  "Working capital and net long-term operating assets use closing balances. For companies "
                  "and peers, missing interest income is assumed zero. Other missing required inputs "
                  "and zero denominators produce a blank. A negative net debt balance represents net cash.")
-        st.write("Default groups use product-description rules, then GICS sub-industry or SIC. "
+        st.write("The default basket ranks Compustat descriptions using TF-IDF and Sentence-BERT. "
                  "Each year's median requires three other companies with that metric. Source: WRDS Compustat North America.")
 def render_dupont(units, widget_key):
     factor = st.selectbox("Metric", list(units), key=widget_key)
