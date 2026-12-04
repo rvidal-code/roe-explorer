@@ -5,7 +5,6 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from analysis_tab import render_analysis
 from metrics import UNITS, comparison
 
 st.set_page_config(page_title="Return on Equity Explorer", layout="wide")
@@ -14,7 +13,7 @@ FORMULAS = Path(__file__).with_name("metrics.py")
 
 
 @st.cache_resource
-def load(formula_version):
+def load(formula_version, data_version):
     # Reuse read-only data across sessions. Viewer edits live in widget state.
     directory = pd.read_csv(DATA / "companies.csv.gz", dtype=str).fillna("").set_index("gvkey")
     raw = pd.read_csv(DATA / "fundamentals.csv.gz", dtype={"gvkey": str})
@@ -25,7 +24,7 @@ def load(formula_version):
 
 st.title("Return on Equity Explorer")
 # Include the imported formula code in Streamlit's cache key after deployments.
-companies, financials = load(FORMULAS.read_bytes())
+companies, financials = load(FORMULAS.read_bytes(), (DATA / "fundamentals.csv.gz").stat().st_mtime_ns)
 labels = {key: f"{name} · {ticker or key}" for key, name, ticker in
           zip(companies.index, companies.conm, companies.tic)}
 duplicates = pd.Series(labels).duplicated(keep=False)
@@ -282,4 +281,5 @@ with extended:
                    "Equity multiplier": "×", "Tax retention rate": "%", "Five-step return": "%",
                    "Common earnings adjustment": "pp", "ROE": "%"}, "extended_metric")
 with analysis:
-    render_analysis(financials, company, peers, years, row.conm)
+    render_analysis = run_path(str(Path(__file__).with_name("analysis_tab.py")))["render_analysis"]
+    render_analysis(financials, company, years, row.conm)

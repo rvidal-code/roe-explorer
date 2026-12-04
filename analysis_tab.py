@@ -1,75 +1,97 @@
 import altair as alt
-import pandas as pd
 import streamlit as st
+import pandas as pd
 
-from metrics import comparison
 
-
-def render_analysis(data, company, peers, years, name):
+def render_analysis(data, company, years, name):
     history = data.loc[data.gvkey.eq(company) & data.fyear.between(*years)].set_index("fyear")
     history = history.reindex(range(years[0], years[1] + 1))
     period = f"{years[0]}–{years[1]}"
 
-    def bars(title, values, unit, actual=None):
-        plot = values.rename_axis("FY").reset_index().melt("FY", var_name="Series", value_name="Value")
-        tooltip = ["FY:O", "Series:N", alt.Tooltip("Value:Q", format=",.2f")]
-        if actual is not None:
-            amounts = actual.rename_axis("FY").reset_index().melt("FY", var_name="Series", value_name="Amount")
-            plot = plot.merge(amounts, on=["FY", "Series"])
-            tooltip.append(alt.Tooltip("Amount:Q", title="Reported amount (millions)", format=",.2f"))
-        if plot.Value.notna().any():
-            st.altair_chart(alt.Chart(plot).mark_bar().encode(
-                x=alt.X("FY:O", axis=alt.Axis(labelAngle=0)), xOffset="Series:N",
-                y=alt.Y("Value:Q", title=unit), color=alt.Color("Series:N", legend=alt.Legend(title=None)),
-                tooltip=tooltip).properties(title=alt.TitleParams(f"{title} ({period})", subtitle=name, subtitleColor="#FFFFFF")),
-                use_container_width=True)
+    def bars(title, columns, explanation, unit=None, stacked=False):
+        # Keep monetary amounts in their reporting currency.
+        groups = [(unit, history)] if unit else history.groupby("Currency")
+        for currency, rows in groups:
+            values = rows[columns]
+            if stacked:
+                # A missing component would make the stack look like a smaller total.
+                values = values.dropna()
+            if not values.notna().any().any():
+                st.caption(f"{title} is unavailable for {period} ({currency}).")
+                continue
+            axis = unit or f"{currency} millions"
+            plot = values.rename_axis("Fiscal year").reset_index().melt(
+                "Fiscal year", var_name="Series", value_name="Value")
+            chart = alt.Chart(plot).mark_bar().encode(
+                x=alt.X("Fiscal year:O", axis=alt.Axis(labelAngle=0),
+                        scale=alt.Scale(domain=history.index.tolist())),
+                y=alt.Y("Value:Q", title=axis, stack="zero" if stacked else None),
+                color=alt.Color("Series:N", scale=alt.Scale(domain=columns,
+                    range=["#168782", "#c58b45", "#718fc7"][:len(columns)]),
+                    legend=alt.Legend(title=None, orient="top") if len(columns) > 1 else None),
+                tooltip=["Fiscal year:O", "Series:N", alt.Tooltip("Value:Q", title=axis, format=",.2f")])
+            if not stacked and len(columns) > 1:
+                chart = chart.encode(xOffset=alt.XOffset("Series:N", sort=columns))
+            heading = alt.TitleParams(f"{title} ({period})", subtitle=name, subtitleColor="#FFFFFF", anchor="start")
+            st.altair_chart(chart.properties(title=heading, height=300), use_container_width=True)
+        st.caption(explanation)
+
+    with st.expander("What changed ROE?", expanded=True):
+        components = ["ROE", "Operating ROA (RNOA)", "Gain (loss) on financial leverage"]
+        start, end = history.iloc[0], history.iloc[-1]
+        if years[0] < years[1] and history.iloc[[0, -1]][components].notna().all().all():
+            change = end[components[1]] - start[components[1]]
+            middle = start.ROE + change
+            steps = [str(years[0]), "Change in RNOA", "Change in leverage gain", str(years[1])]
+            bridge = pd.DataFrame({"Step": steps, "Start": [0, start.ROE, middle, 0],
+                                   "End": [start.ROE, middle, end.ROE, end.ROE]})
+            bridge["Contribution"] = bridge.End - bridge.Start
+            st.altair_chart(alt.Chart(bridge).mark_bar().encode(
+                x=alt.X("Step:N", sort=steps, axis=alt.Axis(labelAngle=0, title=None)),
+                y=alt.Y("Start:Q", title="ROE (%)"), y2="End:Q",
+                color=alt.condition("datum.Contribution < 0", alt.value("#ad7b40"), alt.value("#116466")),
+                tooltip=["Step", alt.Tooltip("Contribution:Q", format=".2f")]).properties(
+                    title=alt.TitleParams(f"ROE change ({period})", subtitle=name, subtitleColor="#FFFFFF")), use_container_width=True)
         else:
-            st.caption(f"{title} is unavailable for {period}.")
+            st.caption("Choose two different endpoint years with complete ROE decompositions.")
+        st.caption("The middle bars show how much operating returns and the financing gain or loss "
+                   "each contributed to the change in ROE, in percentage points.")
 
-    st.subheader("What changed ROE?")
-    components = ["ROE", "Operating ROA (RNOA)", "Gain (loss) on financial leverage"]
-    start, end = history.iloc[0], history.iloc[-1]
-    if years[0] < years[1] and history.iloc[[0, -1]][components].notna().all().all():
-        change = end[components[1]] - start[components[1]]
-        middle = start.ROE + change
-        steps = [str(years[0]), "Change in RNOA", "Change in leverage gain", str(years[1])]
-        bridge = pd.DataFrame({"Step": steps, "Start": [0, start.ROE, middle, 0],
-                               "End": [start.ROE, middle, end.ROE, end.ROE]})
-        bridge["Contribution"] = bridge.End - bridge.Start
-        st.altair_chart(alt.Chart(bridge).mark_bar().encode(
-            x=alt.X("Step:N", sort=steps, axis=alt.Axis(labelAngle=0, title=None)),
-            y=alt.Y("Start:Q", title="ROE (%)"), y2="End:Q",
-            color=alt.condition("datum.Contribution < 0", alt.value("#ad7b40"), alt.value("#116466")),
-            tooltip=["Step", alt.Tooltip("Contribution:Q", format=".2f")]).properties(
-                title=alt.TitleParams(f"ROE change ({period})", subtitle=name, subtitleColor="#FFFFFF")), use_container_width=True)
-    else:
-        st.caption("Choose two different endpoint years with complete ROE decompositions.")
+    with st.expander("Capital structure and financing"):
+        bars("Debt and equity financing", ["Debt share", "Equity share"],
+             "Each share uses year-end debt plus common book equity as the denominator. "
+             "Years with negative equity or incomplete balances are omitted.", "% of book capital", True)
+        bars("Debt, cash and common equity", ["Debt", "Cash and short-term investments", "Common equity"],
+             "Subtract cash and short-term investments from debt to see how much net debt supports equity. "
+             "These are closing balances. Additive ROE uses average balances.")
+        bars("Debt maturity", ["Current debt", "Long-term debt"],
+             "A larger current portion means more debt comes due in the near term.", stacked=True)
+        bars("Estimated cost of debt", ["Cost of debt"],
+             "Interest expense divided by average total debt estimates the pretax cost of borrowing. "
+             "Large changes in borrowing during the year can affect the estimate.", "%")
+        bars("Interest coverage", ["Interest coverage"],
+             "Compustat EBIT divided by interest expense measures how many times earnings cover interest. "
+             "Coverage below one means earnings fall short. The ratio requires positive interest expense.", "Times")
 
-    st.subheader("Operating margin and asset turnover")
-    st.caption("Operating margin includes special items. Margin × turnover equals operating ROA.")
-    for metric, unit in [("Operating margin (%)", "%"), ("Sales/Net operating assets", "×")]:
-        compared = comparison(data, company, peers, years, metric)
-        bars(metric, compared[["Company", "Peer median"]], unit)
-
-    st.subheader("Buybacks and share count")
-    bars("Split-adjusted shares outstanding", history[["Adjusted shares"]], "Million shares")
-    # Keep monetary comparisons in a single reporting currency.
-    for currency, rows in history.groupby("Currency"):
-        unit = f"{currency} millions"
-        bars("Common stock transactions", rows[["Common repurchases", "Common issuance"]], unit)
-        bars("Common and preferred stock transactions", rows[["Total repurchases", "Total issuance"]], unit)
-        st.subheader(f"Earnings and equity · {currency}")
-        amounts = rows[["Common earnings", "Average common equity"]]
-        if rows.index[0] == years[0] and amounts.iloc[0].gt(0).all():
-            bars("Earnings and equity", 100 * amounts / amounts.iloc[0], "Starting year = 100", amounts)
-        else:
-            bars("Earnings and equity", amounts, unit)
-        flagged = rows.index[rows["Average common equity"].le(0) | rows["Equity / assets"].between(0, .05)]
+    with st.expander("Earnings and potential distortions"):
+        bars("Net income and average common equity", ["Net income", "Average common equity"],
+             "A shrinking equity base can lift ROE even when earnings are flat. ROE also deducts preferred dividends from net income.")
+        flagged = history.index[history["Average common equity"].le(0) | history["Equity / assets"].between(0, .05)]
         if len(flagged):
             st.warning("Average common equity was nonpositive or at most 5% of average assets in "
-                       + ", ".join(map(str, flagged)) + ". A small denominator can magnify ROE.")
-        st.subheader(f"Cash generation and shareholder payouts · {currency}")
-        bars("Free cash flow and shareholder payouts",
-             rows[["Free cash flow", "Total repurchases", "Total dividends"]], unit)
-    st.caption("Free cash flow is operating cash flow less capital expenditures. Dividends use "
-               "Compustat total dividends (DVT). Blank observations indicate unavailable data.")
+                       + ", ".join(map(str, flagged)) + ". ROE can be unusually large or change sign.")
+        bars("Special items / sales", ["Special items / sales"],
+             "Positive values indicate net gains and negative values indicate net charges. Check whether these items recur.", "%")
+        bars("Operating cash flow and net income", ["Operating cash flow", "Net income"],
+             "Persistent differences can reflect working capital changes or noncash expenses. Review these before extrapolating earnings.")
+        bars("Cash / total assets", ["Cash / total assets"],
+             "Cash includes short-term investments. A large cash balance can lower total asset turnover even when operating efficiency is stable.", "%")
+
+    with st.expander("Shareholder distributions"):
+        bars("Split-adjusted shares outstanding", ["Adjusted shares"],
+             "A falling share count can indicate net buybacks. Employee awards or new issuance can offset repurchases.", "Million shares")
+        bars("Share repurchases and issuance", ["Total repurchases", "Total issuance"],
+             "These cash flows include common and preferred stock. Compare them with the share count to assess dilution.")
+        bars("Cash dividends, repurchases and free cash flow", ["Cash dividends", "Total repurchases", "Free cash flow"],
+             "Compare dividends paid plus repurchases with operating cash flow less capital expenditures. "
+             "If payouts exceed free cash flow, the company must draw on cash or other funding sources.")

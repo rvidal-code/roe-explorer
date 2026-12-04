@@ -73,7 +73,23 @@ def calculate(frame):
     out["Total repurchases"] = a.prstkc.fillna(a.prstkcc + a.prstkpc)
     out["Total issuance"] = a.sstk
     out["Free cash flow"] = a.oancf - a.capx
-    out["Total dividends"] = a.dvt
+    # Compare year-end book financing. Negative equity makes percentage shares misleading.
+    gross = a.dlc + a.dltt
+    capital = (gross + a.ceq).where(gross.ge(0) & a.ceq.ge(0))
+    out["Debt share"] = 100 * divide(gross, capital)
+    out["Equity share"] = 100 * divide(a.ceq, capital)
+    out["Debt"] = gross
+    out["Common equity"] = a.ceq
+    out["Cash and short-term investments"] = a.che
+    out["Current debt"] = a.dlc
+    out["Long-term debt"] = a.dltt
+    out["Cost of debt"] = 100 * divide(a.xint, average(gross))
+    out["Interest coverage"] = divide(a.ebit, a.xint.where(a.xint.gt(0)))
+    out["Net income"] = a.ni
+    out["Operating cash flow"] = a.oancf
+    out["Special items / sales"] = 100 * divide(a.spi, a.sale)
+    out["Cash / total assets"] = 100 * divide(a.che, a["at"])
+    out["Cash dividends"] = a.dv
     return out
 
 

@@ -21,7 +21,7 @@ PRODUCT_GROUPS = {
 
 
 def prepare(source):
-    raw = pd.read_csv(source, dtype={k: str for k in ["gvkey", "sic", "gsubind", "tic"]},
+    raw = pd.read_csv(source, dtype={k: str for k in ["gvkey", "sic", "gsubind", "tic", "cik"]},
                       low_memory=False)
     # Retain the latest fiscal close when Compustat supplies two in one fiscal year.
     raw = raw.sort_values("datadate").drop_duplicates(["gvkey", "fyear"], keep="last")
