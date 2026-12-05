@@ -100,5 +100,5 @@ def comparison(data, company, peers, years, metric):
     peer_data = subset.loc[subset.gvkey.isin(set(peers) - {company})]
     stats = peer_data.groupby("fyear")[metric].agg(["count", "median"])
     result["Peer count"] = stats["count"].reindex(result.index, fill_value=0)
-    result["Peer median"] = stats["median"].where(stats["count"].ge(3))
+    result["Peer median"] = stats["median"]
     return result
