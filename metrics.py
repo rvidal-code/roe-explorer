@@ -1,12 +1,5 @@
 import pandas as pd
 
-UNITS = {
-    "ROE": "%", "Gain (loss) on financial leverage": "pp", "Operating ROA (RNOA)": "%",
-    "Spread": "pp", "NOPAT/Sales": "%", "Interest after tax/Net debt": "%",
-    "NWC/Sales": "%", "NLTA/Sales": "%", "Financial leverage": "×",
-    "Sales/Net operating assets": "×",
-}
-
 
 def calculate(frame):
     a = frame.sort_values(["gvkey", "fyear"]).copy()
@@ -22,24 +15,12 @@ def calculate(frame):
         opening = balance.groupby(a.gvkey).shift()
         return ((opening + balance) / 2).where(comparable)
 
-    net_debt = a.dlc + a.dltt - a.che
-    nwc = a.act - a.che - a.lct + a.dlc
-    assets = a.ceq + net_debt
-    equity, debt, noa = average(a.ceq), average(net_debt), average(assets)
+    equity = average(a.ceq)
     # A reported zero preferred balance supports zero dividends when dividends are blank.
     dividends = a.dvp.fillna(a.pstk.where(a.pstk.eq(0)))
     earnings = a.ni - dividends
     after_tax = 1 - divide(a.txt, a.pi)
-    # Assume zero only for missing interest income; preserve missing expense.
-    cost = (a.xint - a.idit.fillna(0)) * after_tax
-    # Residual operating earnings include special items and discontinued operations.
-    roa = divide(earnings + cost, noa)
-    nbc = divide(cost, debt)
-    leverage = divide(debt, equity)
-    spread = roa - nbc
     out = a[["gvkey", "fyear"]].copy()
-    out["missing_interest_expense"] = a.xint.isna()
-    out["missing_interest_income"] = a.idit.isna()
     out["ROE"] = 100 * divide(earnings, equity)
     # Use the same average balances in all three factors so their product equals ROE.
     total_assets = average(a["at"])
@@ -53,16 +34,6 @@ def calculate(frame):
     pretax_return = out["Operating profit margin"] * out["Total asset turnover"] - out["Interest expense rate"]
     out["Five-step return"] = pretax_return * out["Equity multiplier"] * after_tax
     out["Common earnings adjustment"] = out["ROE"] - out["Five-step return"]
-    out["Gain (loss) on financial leverage"] = 100 * leverage * spread
-    out["Operating ROA (RNOA)"] = 100 * roa
-    out["Spread"] = 100 * spread
-    out["NOPAT/Sales"] = 100 * divide(a.oiadp * after_tax, a.sale)
-    out["Interest after tax/Net debt"] = 100 * nbc
-    out["NWC/Sales"] = 100 * divide(nwc, a.sale)
-    out["NLTA/Sales"] = 100 * divide(assets - nwc, a.sale)
-    out["Financial leverage"] = leverage
-    out["Sales/Net operating assets"] = divide(a.sale, noa)
-    out["Operating margin (%)"] = 100 * divide(earnings + cost, a.sale)
     out["Common earnings"] = earnings
     out["Average common equity"] = equity
     out["Equity / assets"] = divide(equity, total_assets)

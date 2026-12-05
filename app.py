@@ -5,7 +5,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from metrics import UNITS, comparison
+from metrics import comparison
 
 st.set_page_config(page_title="Return on Equity Explorer", layout="wide")
 DATA = Path(__file__).parent / "data"
@@ -125,8 +125,8 @@ if method == "Hybrid similarity" and peers:
     st.caption("Suggested peers share wording or business themes and may serve different markets. "
                "Open Competitor basket to review descriptions and edit the comparison.")
 
-methodology, classic, extended, decomposition, analysis, source_tab, credits_tab = st.tabs([
-    "Methodology", "3-step DuPont", "5-step DuPont", "Additive ROE (Nissim–Penman)", "Complementary analysis",
+methodology, classic, extended, analysis, source_tab, credits_tab = st.tabs([
+    "Methodology", "3-step DuPont", "5-step DuPont", "Complementary analysis",
     "App Source Code", "Code Sources & Attribution"
 ])
 with methodology:
@@ -163,20 +163,6 @@ because of preferred dividends or other items outside that calculation. The fisc
 the difference in percentage points as the **common earnings adjustment**. Adding it to the five-step
 return gives the app’s ROE.
 
-#### Additive ROE (Nissim–Penman)
-**ROE = return on net operating assets + financial leverage × spread**
-
-Return on net operating assets (RNOA) measures operating profitability. The app adds after-tax net
-interest expense back to common earnings and divides by average net operating assets. Net operating
-assets equal common equity plus net debt. Here, net debt means current and long-term debt less cash
-and short-term investments.
-
-The spread is the difference between RNOA and the after-tax net borrowing cost. Financial leverage
-is average net debt divided by average common equity. Multiplying leverage by the spread gives the
-financing gain or loss. For a net borrower with positive equity, borrowing raises ROE when operations
-earn more than borrowing costs. For a company with net cash and positive equity, leverage is negative,
-so the same spread has the opposite effect.
-
 #### How the app selects competitors
 The model looks for business sections in SEC annual filings, including Form 10-K Item 1,
 Form 20-F Item 4 and Canadian annual information forms filed with Form 40-F. It selects passages
@@ -201,9 +187,8 @@ Compare the company with its own history and with peers that sell similar produc
 uses all selected peers with data for that metric. With one peer, the median equals its value. The peers contributing to a median
 can change across years and factors, so their component medians need not reproduce median ROE.
 
-The app averages opening and closing balances for consecutive years in the same currency. Nissim and
-Penman present their identity using beginning balances. Missing interest income is treated as zero in
-the additive model. A missing required input or a zero denominator leaves the affected metric blank.
+The app averages opening and closing balances for consecutive years in the same currency.
+A missing required input or a zero denominator leaves the affected metric blank.
 
 #### Sources
 [SEC EDGAR annual filings](https://www.sec.gov/edgar/search/). Individual filing links appear in the competitor basket.
@@ -212,66 +197,15 @@ the additive model. A missing required input or a zero denominator leaves the af
 
 Wayne Pinsent, Investopedia. [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp)
 
-Doron Nissim and Stephen H. Penman, *Review of Accounting Studies*. [Ratio Analysis and Equity Valuation: From Research to Practice](https://business.columbia.edu/sites/default/files-efs/imce-uploads/dnissim/publications/Ratio_analysis_and_equity_valuation_From_research_to_practice.pdf#page=8)
-
 Financial data come from WRDS Compustat North America annual fundamentals.
 """)
-with decomposition:
-    st.markdown("**ROE = RNOA + financial leverage × spread**")
-    metric = st.selectbox("Metric", list(UNITS))
-    result = comparison(financials, company, peers, years, metric)
-    benchmark = "Peer median" if set(peers) == set(defaults) else "Custom peer median"
-    company_label = row.tic or row.conm
-    bars = result.rename(columns={"Company": company_label, "Peer median": benchmark}).reset_index()
-    bars = bars.melt(id_vars=["Fiscal year", "Peer count"], var_name="Series", value_name="Value")
-    title = f"{metric} ({years[0]}–{years[1]})"
-    chart = alt.Chart(bars).mark_bar().encode(
-        x=alt.X("Fiscal year:O", axis=alt.Axis(labelAngle=0)), xOffset="Series:N",
-        y=alt.Y("Value:Q", title=f"{metric} ({UNITS[metric]})"),
-        color=alt.Color("Series:N", scale=alt.Scale(domain=[company_label, benchmark],
-                        range=["#116466", "#ad7b40"]), legend=alt.Legend(title=None, orient="top")),
-        tooltip=["Fiscal year:O", "Series:N", alt.Tooltip("Value:Q", format=".2f"), "Peer count:Q"],
-    ).properties(height=330, title=alt.TitleParams(title, subtitle=row.conm,
-                                                  subtitleColor="#FFFFFF", anchor="start"))
-    st.altair_chart(chart, use_container_width=True)
-    missing = result.index[result.Company.isna()]
-    selected = history.loc[history.fyear.between(*years)]
-    without_expense = selected.loc[selected.missing_interest_expense]
-    if not without_expense.empty:
-        for income_missing, rows in without_expense.groupby("missing_interest_income"):
-            items = "**interest expense** and **interest income**" if income_missing else "**interest expense**"
-            periods = ", ".join(rows.fyear.astype(str))
-            st.caption(f"Compustat has no separate {items} data for {company_label} in FY {periods}. "
-                       "Without interest expense, the app cannot calculate interest after tax/net debt, "
-                       "operating ROA (RNOA), spread, or gain (loss) on financial leverage.")
-        if metric in {"Interest after tax/Net debt", "Operating ROA (RNOA)", "Spread",
-                      "Gain (loss) on financial leverage"}:
-            missing = missing.difference(without_expense.fyear)
-    if len(missing):
-        st.caption("Company metric unavailable for " + ", ".join(map(str, missing)) + ".")
 
-    with st.expander("ROE decomposition by fiscal year", expanded=True):
-        columns = ["Operating ROA (RNOA)", "Financial leverage", "Interest after tax/Net debt",
-                   "Spread", "Gain (loss) on financial leverage", "ROE"]
-        table = selected.set_index("fyear")[columns]
-        table.index.name = "Fiscal year"
-        st.dataframe(table.rename(columns={m: f"{m} ({UNITS[m]})" for m in columns}).round(2),
-                     use_container_width=True)
-    with st.expander("Calculation and peer definitions"):
-        st.write("ROE uses common earnings divided by average common equity. The financing "
-                 "contribution equals financial leverage × (operating ROA − after-tax net borrowing cost). "
-                 "Net debt equals current debt plus long-term debt less cash and short-term investments. "
-                 "Net operating assets equal common equity plus net debt in this common-shareholder model.")
-        st.write("Operating ROA includes special items and discontinued operations. Its numerator is "
-                 "common earnings plus after-tax net interest expense. NOPAT/Sales separately uses operating "
-                 "income after depreciation times one minus the effective tax rate. The effective rate is "
-                 "total taxes divided by pretax income, including tax benefits.")
-        st.write("Returns use opening and closing balances in the same currency and consecutive fiscal years. "
-                 "Working capital and net long-term operating assets use closing balances. For companies "
-                 "and peers, missing interest income is assumed zero. Other missing required inputs "
-                 "and zero denominators produce a blank. A negative net debt balance represents net cash.")
-        st.write("The default basket combines business text similarity and GICS overlap. "
-                 "Each year's median uses peers with available data. Source: WRDS Compustat North America.")
+
+company_label = row.tic or row.conm
+benchmark = "Peer median" if set(peers) == set(defaults) else "Custom peer median"
+selected = history.loc[history.fyear.between(*years)]
+
+
 def render_dupont(units, widget_key):
     factor = st.selectbox("Metric", list(units), key=widget_key)
     values = comparison(financials, company, peers, years, factor)
@@ -303,7 +237,7 @@ with extended:
                    "Common earnings adjustment": "pp", "ROE": "%"}, "extended_metric")
 with analysis:
     render_analysis = run_path(str(Path(__file__).with_name("analysis_tab.py")))["render_analysis"]
-    render_analysis(financials, company, years, row.conm, row.tic)
+    render_analysis(financials, company, years, row.conm)
 
 with source_tab:
     st.header("Full Application Source Code")
@@ -313,7 +247,7 @@ with source_tab:
     files = {
         "app.py": "Dashboard, company selection and peer comparisons",
         "metrics.py": "Financial ratios and ROE decompositions",
-        "analysis_tab.py": "ROE bridge and complementary charts",
+        "analysis_tab.py": "Capital structure, earnings and shareholder distributions",
         "prepare_data.py": "Compustat data preparation",
         "collect_filings.py": "Business descriptions from SEC filings",
         "prepare_peers.py": "Competitor scoring and ranking",
@@ -335,14 +269,13 @@ with credits_tab:
 
 - [Streamlit](https://docs.streamlit.io/) provides the tabs, filters and editable competitor basket.
 - [pandas](https://pandas.pydata.org/docs/) organizes annual statements, aligns fiscal years and calculates ratios and peer medians.
-- [Altair](https://altair-viz.github.io/) draws the comparison charts and ROE bridge.
+- [Altair](https://altair-viz.github.io/) draws the DuPont and complementary analysis charts.
 - [lxml](https://lxml.de/) reads filing HTML. [scikit-learn](https://scikit-learn.org/stable/) and [NumPy](https://numpy.org/doc/) support TF-IDF and similarity calculations.
 - [Hugging Face Tokenizers](https://huggingface.co/docs/tokenizers/) and [ONNX Runtime](https://onnxruntime.ai/docs/) run the [Sentence Transformers all-MiniLM-L6-v2 model](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) to compare business descriptions. The app loads rankings calculated in advance.
 
 ### 3. Mathematical & Financial References
 
 - **Three-step and five-step DuPont.** Wayne Pinsent, [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp), Investopedia.
-- **Additive ROE.** Doron Nissim and Stephen H. Penman, [Ratio Analysis and Equity Valuation: From Research to Practice](https://business.columbia.edu/sites/default/files-efs/imce-uploads/dnissim/publications/Ratio_analysis_and_equity_valuation_From_research_to_practice.pdf), *Review of Accounting Studies* (2001).
 
 The Methodology tab explains how the app applies these frameworks to the available financial statement items.
 
