@@ -85,7 +85,7 @@ with st.expander("Competitor basket"):
     ranked.index.name = "Rank"
     ranked = ranked[ranked.peer.isin(choices)]
     if method == "Hybrid similarity":
-        limit = st.slider("Number of suggested competitors", 3, 25, 5)
+        limit = st.slider("Number of suggested competitors", 1, 25, 5)
         defaults = ranked.peer.head(limit).tolist()
         st.caption("Review the source dates and product overlap below before using the peer median.")
         if not defaults:
@@ -198,7 +198,7 @@ be selected manually.
 
 #### Reading the charts
 Compare the company with its own history and with peers that sell similar products. Each peer median
-requires at least three other companies with data for that metric. The peers contributing to a median
+uses all selected peers with data for that metric. With one peer, the median equals its value. The peers contributing to a median
 can change across years and factors, so their component medians need not reproduce median ROE.
 
 The app averages opening and closing balances for consecutive years in the same currency. Nissim and
@@ -234,10 +234,6 @@ with decomposition:
     ).properties(height=330, title=alt.TitleParams(title, subtitle=row.conm,
                                                   subtitleColor="#FFFFFF", anchor="start"))
     st.altair_chart(chart, use_container_width=True)
-    low = result.index[result["Peer count"] < 3]
-    if len(low):
-        st.warning("Industry Sample size low, not enough comparable companies. Fiscal years: "
-                   + ", ".join(map(str, low)))
     missing = result.index[result.Company.isna()]
     selected = history.loc[history.fyear.between(*years)]
     without_expense = selected.loc[selected.missing_interest_expense]
@@ -275,7 +271,7 @@ with decomposition:
                  "and peers, missing interest income is assumed zero. Other missing required inputs "
                  "and zero denominators produce a blank. A negative net debt balance represents net cash.")
         st.write("The default basket combines business text similarity and GICS overlap. "
-                 "Each year's median requires three other companies with that metric. Source: WRDS Compustat North America.")
+                 "Each year's median uses peers with available data. Source: WRDS Compustat North America.")
 def render_dupont(units, widget_key):
     factor = st.selectbox("Metric", list(units), key=widget_key)
     values = comparison(financials, company, peers, years, factor)
@@ -290,10 +286,6 @@ def render_dupont(units, widget_key):
         tooltip=["Fiscal year:O", "Series:N", alt.Tooltip("Value:Q", format=".2f"), "Peer count:Q"]
     ).properties(height=330, title=alt.TitleParams(f"{factor} ({years[0]}–{years[1]})",
                  subtitle=row.conm, subtitleColor="#FFFFFF", anchor="start")), use_container_width=True)
-    low = values.index[values["Peer count"] < 3]
-    if len(low):
-        st.warning("Industry Sample size low, not enough comparable companies. Fiscal years: "
-                   + ", ".join(map(str, low)))
     factors = selected.set_index("fyear")[list(units)].rename_axis("Fiscal year")
     st.dataframe(factors.rename(columns={k: f"{k} ({v})" for k, v in units.items()}).round(3),
                  use_container_width=True)
