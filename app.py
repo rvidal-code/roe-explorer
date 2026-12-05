@@ -192,14 +192,6 @@ with methodology:
     st.write("The companies with the highest scores are then selected as competitors. "
              "However, since this method has its limitations, the viewer can manually edit the competitor basket.")
 
-    st.subheader("References")
-    st.markdown("""
-- Wayne Pinsent, [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp), Investopedia.
-- S&P Global Compustat North America annual fundamentals, accessed through [WRDS](https://wrds.wharton.upenn.edu/).
-- [SEC EDGAR annual filings](https://www.sec.gov/edgar/search/).
-- Sentence Transformers, [all-MiniLM-L6-v2 model documentation](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2).
-""")
-
 company_label = row.tic or row.conm
 benchmark = "Peer median" if set(peers) == set(defaults) else "Custom peer median"
 selected = history.loc[history.fyear.between(*years)]
