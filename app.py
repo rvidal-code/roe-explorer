@@ -197,7 +197,9 @@ benchmark = "Peer median" if set(peers) == set(defaults) else "Custom peer media
 selected = history.loc[history.fyear.between(*years)]
 
 def render_dupont(units, widget_key):
-    factor = st.selectbox("Metric", list(units), key=widget_key)
+    # Keep the reconciliation adjustment in the table only.
+    chart_metrics = [metric for metric in units if metric != "Common earnings adjustment"]
+    factor = st.selectbox("Metric", chart_metrics, key=widget_key)
     values = comparison(financials, company, peers, years, factor)
     plot = values.rename_axis("Fiscal year").reset_index().melt(
         id_vars=["Fiscal year", "Peer count"], var_name="Series", value_name="Value")
@@ -223,7 +225,7 @@ with extended:
     st.caption("The common earnings adjustment reconciles the five-step return to reported common earnings "
                "divided by average common equity. Rates are shown as percentages.")
     render_dupont({"Operating profit margin": "%", "Total asset turnover": "×", "Interest expense rate": "%",
-                   "Equity multiplier": "×", "Tax retention rate": "%", "Five-step return": "%",
+                   "Equity multiplier": "×", "Tax retention rate": "%",
                    "Common earnings adjustment": "pp", "ROE": "%"}, "extended_metric")
 with analysis:
     render_analysis = run_path(str(Path(__file__).with_name("analysis_tab.py")))["render_analysis"]
