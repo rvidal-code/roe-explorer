@@ -181,30 +181,11 @@ The app saves the closest 25 matches and suggests the highest-ranked firms with 
 selected period. Even the closest matches can be weak. Review descriptions in Competitor basket,
 edit the selection, or switch to an industry classification. Companies without descriptions can still
 be selected manually.
-
-#### Reading the charts
-Compare the company with its own history and with peers that sell similar products. Each peer median
-uses all selected peers with data for that metric. With one peer, the median equals its value. The peers contributing to a median
-can change across years and factors, so their component medians need not reproduce median ROE.
-
-The app averages opening and closing balances for consecutive years in the same currency.
-A missing required input or a zero denominator leaves the affected metric blank.
-
-#### Sources
-[SEC EDGAR annual filings](https://www.sec.gov/edgar/search/). Individual filing links appear in the competitor basket.
-
-[Sentence Transformers, all-MiniLM-L6-v2 model documentation](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
-
-Wayne Pinsent, Investopedia. [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp)
-
-Financial data come from WRDS Compustat North America annual fundamentals.
 """)
-
 
 company_label = row.tic or row.conm
 benchmark = "Peer median" if set(peers) == set(defaults) else "Custom peer median"
 selected = history.loc[history.fyear.between(*years)]
-
 
 def render_dupont(units, widget_key):
     factor = st.selectbox("Metric", list(units), key=widget_key)
@@ -279,6 +260,6 @@ with credits_tab:
 
 ### 4. Data Sources
 
-- **S&P Global Compustat North America**, accessed through Boston University via [WRDS](https://wrds.wharton.upenn.edu/), supplies annual fundamentals, company summaries and industry classifications.
+- **S&P Global Compustat North America**, accessed through Boston University via [WRDS](https://wrds.wharton.upenn.edu/), supplies annual fundamentals, company summaries, and industry classifications.
 - **[SEC EDGAR](https://www.sec.gov/edgar/search/)** supplies business descriptions from annual filings. The competitor basket identifies the source used for each match.
 """)
