@@ -263,7 +263,7 @@ with credits_tab:
     st.markdown("""
 ### 1. AI Assistance
 
-**OpenAI ChatGPT and Codex** helped develop and debug the Python code, implement the ROE formulas, build the charts and prepare competitor rankings. The [AC420 example app](https://ac420example.streamlit.app/) provided the format for these two documentation tabs.
+**OpenAI ChatGPT and Codex** helped develop the Python code.
 
 ### 2. Open-Source Libraries & Documentation
 
@@ -276,8 +276,6 @@ with credits_tab:
 ### 3. Mathematical & Financial References
 
 - **Three-step and five-step DuPont.** Wayne Pinsent, [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp), Investopedia.
-
-The Methodology tab explains how the app applies these frameworks to the available financial statement items.
 
 ### 4. Data Sources
 
