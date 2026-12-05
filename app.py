@@ -130,57 +130,74 @@ methodology, classic, extended, analysis, source_tab, credits_tab = st.tabs([
     "App Source Code", "Code Sources & Attribution"
 ])
 with methodology:
+    st.header("Return on Equity (ROE)")
+    st.latex(r"ROE = \frac{\text{Net Income} - \text{Preferred Dividends}}{\text{Average Book Value of Common Shareholders' Equity}}")
+    st.write("ROE is a measure of a company's ability to generate returns from equity capital. "
+             "An increase in ROE is typically seen as a good thing. However, there could be several factors influencing these results. "
+             "To further understand this, we use ROE decomposition.")
+
+    # Both methods use the same turnover and equity multiplier formulas.
+    turnover = r"\text{Total Asset Turnover} = \frac{\text{Sales}}{\text{Average Total Assets}}"
+    multiplier = r"\text{Equity Multiplier} = \frac{\text{Average Total Assets}}{\text{Average Common Shareholders' Equity}}"
+
+    st.header("Three-Step DuPont")
+    st.latex(r"ROE = \text{Net Profit Margin} \times \text{Total Asset Turnover} \times \text{Equity Multiplier}")
+    st.write("Net profit margin measures the proportion of sales attributable to common shareholders as earnings.")
+    st.latex(r"\text{Net Profit Margin} = \frac{\text{Net Income} - \text{Preferred Dividends}}{\text{Sales}}")
+    st.write("Asset turnover measures the firm's ability to generate sales from its assets.")
+    st.latex(turnover)
+    st.write("The equity multiplier measures leverage by showing how much a firm holds in assets for every dollar of shareholders' equity.")
+    st.latex(multiplier)
+    st.write("Together, these allow an analyst to better visualize where movements in ROE are coming from.")
+
+    st.header("Five-Step DuPont")
+    st.latex(r"""
+    \begin{aligned}
+    \text{Five-Step Return} ={}& (\text{Operating Profit Margin} \times \text{Total Asset Turnover}\\
+    &- \text{Interest Expense Rate})\\
+    &\times \text{Equity Multiplier} \times \text{Tax Retention Rate}
+    \end{aligned}
+    """)
+    st.write("Operating profit margin is simply EBIT divided by sales.")
+    st.latex(r"\text{Operating Profit Margin} = \frac{\text{EBIT}}{\text{Sales}}")
+    st.write("Asset turnover is calculated the same way as in the three-step decomposition.")
+    st.latex(turnover)
+    st.write("The interest expense rate measures interest expense relative to total assets. "
+             "Subtracting it from EBIT relative to total assets gives us EBT relative to total assets.")
+    st.latex(r"\text{Interest Expense Rate} = \frac{\text{Interest Expense}}{\text{Average Total Assets}}")
+    st.write("The equity multiplier is also calculated the same way.")
+    st.latex(multiplier)
+    st.write("The tax retention rate accounts for the proportion of EBT left after taxes.")
+    st.latex(r"\text{Tax Retention Rate} = 1 - \frac{\text{Income Tax Expense}}{\text{EBT}}")
+    st.write("Since the five-step calculation uses pretax income less income taxes, reported common earnings can differ "
+             "due to preferred dividends or other items outside that calculation. "
+             "The calculation tables below the graphs show this adjustment difference.")
+
+    st.header("Hybrid Similarity Competitor Selection")
+    st.write("We scraped the business description sections in SEC annual filings. If a suitable filing was unavailable, "
+             "we reverted to the Compustat summary (the short descriptions displayed above are from Compustat).")
+    st.write("Once this information was gathered, TF-IDF was used to compare distinctive words and phrases. "
+             "Sentence-BERT splits longer descriptions into passages of up to 256 tokens and combines their vectors before comparing firms.")
+    st.write("Using the cosine similarity of both approaches and an additional weighting for the GICS classification, "
+             "we give each competitor a score based on the following formula.")
+    st.latex(r"""
+    \boxed{\begin{aligned}
+    \text{Similarity Score} ={}& 0.4 \times \text{TF-IDF Cosine Similarity}\\
+    &+ 0.4 \times \text{Sentence-BERT Cosine Similarity}\\
+    &+ 0.2 \times \text{GICS Similarity}
+    \end{aligned}}
+    """)
+    st.write("GICS similarity is calculated by giving equal weight to each matching classification level "
+             "(sector, industry group, industry and sub-industry).")
+    st.write("The companies with the highest scores are then selected as competitors. "
+             "However, since this method has its limitations, the viewer can manually edit the competitor basket.")
+
+    st.subheader("References")
     st.markdown("""
-### What does return on equity tell you?
-Return on common equity (ROE) measures how much a company earns on its common shareholders’ investment.
-The app divides net income less preferred dividends by average common equity. A rising ROE can reflect
-higher earnings, a smaller equity base, or both. The decompositions help identify what changed.
-
-#### Three-step DuPont
-**ROE = net profit margin × total asset turnover × equity multiplier**
-
-Net profit margin measures the share of sales earned by common shareholders. Total asset turnover
-measures sales relative to average assets. The equity multiplier shows how much in assets the company
-supports with each dollar of common equity. Read the factors together. A higher multiplier can sustain
-ROE even as margins narrow, while higher turnover can lift ROE through more productive use of assets.
-
-#### Five-step DuPont
-**Five-step return = (operating profit margin × total asset turnover − interest expense rate) × equity multiplier × tax retention rate**
-
-The extended analysis explains how borrowing costs and taxes affect profitability. Operating profit margin
-uses earnings before interest and taxes (EBIT) divided by sales. The app reconstructs EBIT by adding
-interest expense to pretax income, so it includes nonoperating items already in pretax income.
-Multiplying this margin by asset turnover gives the return on assets before interest and taxes.
-
-The interest expense rate measures interest relative to average total assets. Subtracting it gives the
-pretax return on assets. The equity multiplier expresses that return relative to common equity, and the
-tax retention rate applies the share of pretax income left after income taxes. Higher interest expense
-can offset the benefit of leverage. A tax benefit can also raise the return even when operating
-profitability is unchanged.
-
-The five-step calculation uses pretax income less income taxes. Reported common earnings can differ
-because of preferred dividends or other items outside that calculation. The fiscal-year table shows
-the difference in percentage points as the **common earnings adjustment**. Adding it to the five-step
-return gives the app’s ROE.
-
-#### How the app selects competitors
-The model looks for business sections in SEC annual filings, including Form 10-K Item 1,
-Form 20-F Item 4 and Canadian annual information forms filed with Form 40-F. It selects passages
-about products, services, customers, markets and operations. When extraction fails or a filing
-is unavailable, it uses the Compustat summary. Open Competitor basket to check each source.
-The short descriptions displayed in the app come from Compustat.
-
-TF-IDF compares distinctive words and phrases. Sentence-BERT splits longer descriptions into
-passages of up to 256 tokens and combines their vectors before comparing firms. Each cosine
-similarity contributes 40% of the score. The remaining 20% rewards shared GICS classifications,
-with equal credit for sector, industry group, industry and sub-industry. Missing codes earn no
-classification credit. These weights are modeling choices. The same rankings apply across years,
-so historical comparisons can reflect information published later.
-
-The app saves the closest 25 matches and suggests the highest-ranked firms with observations in the
-selected period. Even the closest matches can be weak. Review descriptions in Competitor basket,
-edit the selection, or switch to an industry classification. Companies without descriptions can still
-be selected manually.
+- Wayne Pinsent, [Decoding DuPont Analysis](https://www.investopedia.com/articles/fundamental-analysis/08/dupont-analysis.asp), Investopedia.
+- S&P Global Compustat North America annual fundamentals, accessed through [WRDS](https://wrds.wharton.upenn.edu/).
+- [SEC EDGAR annual filings](https://www.sec.gov/edgar/search/).
+- Sentence Transformers, [all-MiniLM-L6-v2 model documentation](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2).
 """)
 
 company_label = row.tic or row.conm
